@@ -1,0 +1,20 @@
+# Python environment and cache
+__pycache__/
+*.py[cod]
+*$py.class
+kanunmitra/
+venv/
+.venv/
+
+# Environment variables & keys
+.env
+
+# Local ChromaDB Vector Store & Output Chunks
+# (Do not push large database folders to GitHub)
+db/
+data/chunks.json
+
+# System/IDE files
+.vscode/
+.idea/
+.DS_Store
