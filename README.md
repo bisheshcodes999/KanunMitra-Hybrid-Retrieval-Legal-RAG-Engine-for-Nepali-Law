@@ -72,6 +72,23 @@ Beyond the original single-shot retrieval pipeline:
   `HOSTED_API_URL`/`HOSTED_API_KEY` are set — useful for demoing the project
   to someone without a local Ollama + model setup. Retrieval/embeddings
   always stay local since they depend on the existing `bge-m3` index.
+- **MCP server (`mcp_server.py`)** — exposes `ask_nepali_law` and
+  `list_indexed_laws` as tools any MCP-compatible client (Claude Desktop,
+  Claude Code, Cowork) can call directly in conversation, not just through
+  the UI or API. Register it with Claude Desktop by adding to
+  `claude_desktop_config.json`:
+  ```json
+  {
+    "mcpServers": {
+      "kanunmitra": {
+        "command": "python",
+        "args": ["C:\\path\\to\\KanunMitra\\mcp_server.py"]
+      }
+    }
+  }
+  ```
+  Restart Claude Desktop, and it can then answer Nepali law questions by
+  calling straight into this project's retrieval + citation pipeline.
 
 ## Evaluation — measured, not assumed
 

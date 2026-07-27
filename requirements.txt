@@ -3,6 +3,7 @@ streamlit>=1.35.0
 pypdf>=4.0.0
 fastapi>=0.110.0
 uvicorn>=0.29.0
+mcp>=1.2.0
 
 # Optional — only needed if you set USE_RERANKER=1 (pulls in torch, ~1-2GB).
 # sentence-transformers>=3.0.0
