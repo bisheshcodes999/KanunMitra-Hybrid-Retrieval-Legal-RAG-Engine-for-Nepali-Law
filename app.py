@@ -1,13 +1,15 @@
 """Ask Nepali Law — Streamlit UI.   Run:  streamlit run app.py"""
 import streamlit as st
-from rag import answer
+
+import rag
 
 st.set_page_config(page_title="Ask Nepali Law", page_icon="⚖️", layout="wide")
 
 st.title("⚖️ Ask Nepali Law")
 st.caption("Grounded answers from the actual text of Nepali law, with citations. "
-           "Currently indexed: **Labour Act, 2017 (2074)**. "
-           "Runs 100% locally — your questions never leave your computer.")
+           "Currently indexed: **Labour Act, 2017 (2074)** and **Constitution of "
+           "Nepal**. Runs 100% locally — your questions never leave your computer "
+           "(unless you've configured a hosted fallback model).")
 
 if "history" not in st.session_state:
     st.session_state.history = []
@@ -21,28 +23,37 @@ for turn in st.session_state.history:
                     st.markdown(f"- **Section {s['section']}** — {s['title']} "
                                 f"*(relevance {s['score']})*")
 
-q = st.chat_input("e.g. How many days of maternity leave am I entitled to?")
+q = st.chat_input("e.g. How many days of maternity leave am I entitled to? "
+                   "(or just say hi!)")
 if q:
+    # history passed to the model excludes the question we're about to ask
+    history_for_model = [
+        {"role": t["role"], "content": t["content"]}
+        for t in st.session_state.history
+    ]
     st.session_state.history.append({"role": "user", "content": q})
     with st.chat_message("user"):
         st.markdown(q)
+
     with st.chat_message("assistant"):
-        with st.spinner("Searching the law and composing an answer…"):
-            try:
-                result = answer(q)
-            except Exception as e:
-                result = {"answer": f"Error: {e}. Is Ollama running with "
-                          "`nomic-embed-text` and your chat model pulled?",
-                          "sources": []}
-        st.markdown(result["answer"])
-        if result["sources"]:
+        sources = []
+        try:
+            with st.spinner("Searching the law…"):
+                sources, gen = rag.answer_stream(q, history=history_for_model)
+            answer_text = st.write_stream(gen)
+        except Exception as e:
+            answer_text = (f"Error: {e}. Is Ollama running with `bge-m3` and "
+                            "your chat model pulled? (Or configure a hosted "
+                            "fallback — see README.)")
+            st.markdown(answer_text)
+        if sources:
             with st.expander("📚 Sources used"):
-                for s in result["sources"]:
+                for s in sources:
                     st.markdown(f"- **Section {s['section']}** — {s['title']} "
                                 f"*(relevance {s['score']})*")
     st.session_state.history.append({"role": "assistant",
-                                     "content": result["answer"],
-                                     "sources": result["sources"]})
+                                     "content": answer_text,
+                                     "sources": sources})
 
 st.divider()
 st.caption("⚠️ This tool provides legal information extracted from official "

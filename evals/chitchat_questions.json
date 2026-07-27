@@ -1,0 +1,17 @@
+[
+  {"q": "hi", "expect": "chitchat"},
+  {"q": "hello there!", "expect": "chitchat"},
+  {"q": "namaste", "expect": "chitchat"},
+  {"q": "thank you so much", "expect": "chitchat"},
+  {"q": "thanks, bye", "expect": "chitchat"},
+  {"q": "ok bye", "expect": "chitchat"},
+  {"q": "who are you?", "expect": "meta"},
+  {"q": "what can you help me with", "expect": "meta"},
+  {"q": "what laws do you have indexed?", "expect": "meta"},
+  {"q": "how does this app work", "expect": "meta"},
+  {"q": "How many days of maternity leave am I entitled to?", "expect": "legal"},
+  {"q": "Can my employer force me to work overtime?", "expect": "legal"},
+  {"q": "मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?", "expect": "legal"},
+  {"q": "My boss makes me stay 12 hours a day, is that allowed?", "expect": "legal"},
+  {"q": "hey, quick one — can they deduct money from my salary for a broken machine?", "expect": "legal"}
+]

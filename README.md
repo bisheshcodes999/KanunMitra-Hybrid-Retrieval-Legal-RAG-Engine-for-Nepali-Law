@@ -17,10 +17,14 @@ English translation).
 ```
 law PDF ──ingest.py──▶ section-level chunks (structural chunking by धारा/Section,
                         metadata: act + chapter + section + title)
-        ──index.py───▶ ChromaDB vectors (nomic-embed-text via Ollama)
-question ──rag.py────▶ hybrid retrieval (0.7·vector + 0.3·keyword, dedup by
-                        section) ──▶ qwen3 answers from retrieved sections ONLY,
-                        with citations ──▶ Streamlit UI shows answer + sources
+        ──index.py───▶ ChromaDB vectors (bge-m3 via Ollama)
+question ──rag.py────▶ classify_intent() routes chitchat/meta away from retrieval
+                    ──▶ condense_query() folds in chat history for follow-ups
+                    ──▶ hybrid retrieval (0.7·vector + 0.3·keyword, dedup by
+                        section [+ optional cross-encoder rerank])
+                    ──▶ qwen3 answers from retrieved sections ONLY, with
+                        citations, streamed token-by-token
+                    ──▶ Streamlit UI or the FastAPI service shows answer + sources
 ```
 
 Design decisions worth noting:
@@ -31,6 +35,43 @@ Design decisions worth noting:
   "provident fund") where keyword matching beats embeddings; scores are blended.
 - **Grounded generation**: strict system prompt — answer only from retrieved
   sections, cite everything, refuse when the law doesn't cover the question.
+- **Intent routing before retrieval**: a naive RAG loop forces every message —
+  including "hi" or "thanks" — through "answer only from retrieved sections,"
+  which produces either an awkward non-answer or a forced legal-sounding
+  response to a greeting. `classify_intent()` catches chitchat/meta messages
+  with a cheap regex fast-path (falling back to one small LLM call only for
+  ambiguous short messages) and answers those directly, skipping retrieval
+  and generation entirely. See `evals/chitchat_questions.json` / `eval_routing.py`.
+
+## Talking to it, not just querying it
+
+Beyond the original single-shot retrieval pipeline:
+
+- **Conversational memory** — follow-up questions ("what about for
+  foreigners?") are condensed into a standalone query using recent chat
+  history (`condense_query()`) before retrieval, so context from earlier
+  turns isn't lost. Both `app.py` and `api.py` pass the running conversation
+  in.
+- **Optional reranker** — `USE_RERANKER=1` widens the hybrid-retrieval
+  candidate pool and re-scores it with a multilingual cross-encoder
+  (`BAAI/bge-reranker-v2-m3` by default) before the final top-k cut. Off by
+  default since it pulls in `sentence-transformers`/`torch`; measure the
+  Recall@k lift with `python eval.py` before deciding it's worth the extra
+  dependency.
+- **Streaming generation** — `rag.answer_stream()` yields the answer token
+  by token instead of blocking on the full completion; the Streamlit UI
+  renders it live via `st.write_stream`, and the API exposes the same thing
+  over `/ask/stream`.
+- **FastAPI service (`api.py`)** — the RAG core (`rag.py`) is shared between
+  the Streamlit UI and a small API (`/ask`, `/ask/stream`, `/health`), so the
+  pipeline is usable from `curl`, another frontend, or automated tests — not
+  just a browser tab.
+- **Hosted fallback for generation** — `LLM_PROVIDER=auto` (default) uses
+  local Ollama and only falls back to a hosted OpenAI-compatible endpoint
+  (OpenAI, Groq, Together, OpenRouter, ...) if Ollama is unreachable and
+  `HOSTED_API_URL`/`HOSTED_API_KEY` are set — useful for demoing the project
+  to someone without a local Ollama + model setup. Retrieval/embeddings
+  always stay local since they depend on the existing `bge-m3` index.
 
 ## Evaluation — measured, not assumed
 
@@ -111,15 +152,34 @@ ollama pull qwen3:8b        # generation
 python ingest.py data/labour_act.pdf
 python index.py
 python eval.py                  # measure retrieval quality
+python eval_routing.py          # measure chitchat/meta/legal routing accuracy
 streamlit run app.py            # ask away
+
+# optional: run the API instead of / alongside the UI
+uvicorn api:app --reload --port 8000
 ```
 
+### Optional environment variables
+| Variable | Default | Purpose |
+|---|---|---|
+| `OLLAMA_URL` | `http://localhost:11434` | Local Ollama endpoint |
+| `EMBED_MODEL` | `bge-m3` | Embedding model (must match the one used in `index.py`) |
+| `OLLAMA_MODEL` | `qwen3:8b` | Local generation model |
+| `USE_RERANKER` | off | `1` to enable the cross-encoder rerank stage (see above) |
+| `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | Cross-encoder model, if reranker enabled |
+| `SKIP_ROUTING` | off | `1` to force every message through the legal pipeline (disables intent routing) |
+| `TRANSLATE_QUERY` / `EXPAND_QUERY` | off | Phase-2 experiments, see Evaluation section |
+| `LLM_PROVIDER` | `auto` | `ollama`, `hosted`, or `auto` (prefer local, fall back to hosted if Ollama is down) |
+| `HOSTED_API_URL` / `HOSTED_API_KEY` / `HOSTED_MODEL` | — | Any OpenAI-compatible endpoint, for the hosted fallback |
+
 ## Roadmap
-- [ ] Add Constitution of Nepal + National Civil Code
-- [ ] Nepali-language question support evaluation (Devanagari embedding quality)
-- [ ] Reranker experiment (measure Recall@k lift)
-- [ ] Answer faithfulness eval (are citations correct?)
+- [x] Add Constitution of Nepal + National Civil Code (Constitution done; Civil Code pending)
+- [x] Nepali-language question support evaluation (Devanagari embedding quality)
+- [x] Answer faithfulness eval (are citations correct?)
+- [x] Reranker experiment (`USE_RERANKER=1` — measure Recall@k lift with `eval.py`)
+- [x] Conversational follow-ups, streaming generation, API layer, hosted fallback
 - [ ] Link citations to source PDF page numbers
+- [ ] National Civil Code ingestion
 
 ## Disclaimer
 This tool provides legal **information** extracted from official law texts.

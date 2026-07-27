@@ -1,14 +1,12 @@
 """Retrieval evaluation: Recall@k over evals/questions.json, with difficulty
 breakdown (easy = title-keyword questions, hard = scenario paraphrases,
 nepali = Devanagari questions testing embedding quality).
-
-Usage:  python eval.py
 """
+# importing the libraries:
 
 import json
 from collections import defaultdict
 from pathlib import Path
-
 from rag import retrieve
 
 
@@ -34,7 +32,7 @@ def main():
         diff = item.get("difficulty", "easy")
         results = retrieve(item["q"], k=5)
 
-        # Safely extract section or article numbers from result metadata
+        # Safely extracting section or article numbers from result metadata
         sections = [
             str(r["meta"].get("section_or_article")
                 or r["meta"].get("section") or "")

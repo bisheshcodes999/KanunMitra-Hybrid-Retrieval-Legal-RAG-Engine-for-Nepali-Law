@@ -1,4 +1,6 @@
-"""RAG core: hybrid retrieval (vector + keyword) and grounded, cited generation.
+"""RAG core: intent routing, hybrid retrieval (vector + keyword [+ optional
+rerank]), conversational query condensation, and grounded, cited generation —
+streaming or not, against local Ollama or a hosted OpenAI-compatible fallback.
 
 CLI test:  python rag.py "How many days of maternity leave do I get?"
 """
@@ -20,6 +22,16 @@ DB_DIR = "db"
 # one collection per embedding model (A/B experiments); ':latest' normalized
 COLLECTION = "nepali_law_" + re.sub(r"\W+", "_",
                                     EMBED_MODEL.removesuffix(":latest"))
+
+# ---------- hosted fallback (generation only — embeddings stay local) ----------
+# LLM_PROVIDER: "ollama" (always local), "hosted" (always the hosted endpoint),
+# or "auto" (prefer local, fall back to hosted only if Ollama is unreachable
+# AND hosted credentials are configured). Any OpenAI-compatible endpoint works
+# (OpenAI, Groq, Together, OpenRouter, ...).
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "auto").strip().lower()
+HOSTED_API_URL = os.environ.get("HOSTED_API_URL", "").strip().rstrip("/")
+HOSTED_API_KEY = os.environ.get("HOSTED_API_KEY", "").strip()
+HOSTED_MODEL = os.environ.get("HOSTED_MODEL", "").strip()
 
 
 def _get_collection(client):
@@ -49,6 +61,28 @@ Rules:
 - End with: "This is legal information, not legal advice."
 """
 
+CHITCHAT_REPLY = (
+    "Hi! I'm KanunMitra — I answer questions about Nepali law, grounded in the "
+    "actual text of the acts I have indexed (currently the **Labour Act, 2017 "
+    "(2074)** and the **Constitution of Nepal**), with citations to the exact "
+    "section or article.\n\n"
+    "I don't handle general conversation, but ask me anything about labour "
+    "rights, leave, wages, overtime, contracts, or constitutional provisions "
+    "and I'll do my best.\n\n"
+    "This is legal information, not legal advice."
+)
+
+META_REPLY = (
+    "I'm a retrieval-augmented assistant for Nepali law. When you ask a "
+    "question, I search the indexed acts for the relevant sections/articles, "
+    "then answer using only that retrieved text — citing the exact section, "
+    "and refusing to guess if the law I have doesn't cover it. Currently "
+    "indexed: **Labour Act, 2017 (2074)** and **Constitution of Nepal**. "
+    "Everything runs locally; your questions never leave your computer "
+    "unless you've configured a hosted fallback model.\n\n"
+    "This is legal information, not legal advice."
+)
+
 
 def _post(path, payload, timeout=300):
     req = urllib.request.Request(
@@ -58,23 +92,205 @@ def _post(path, payload, timeout=300):
         return json.loads(r.read())
 
 
-# ---------- query preprocessing (Phase 2 tuning) ----------
+# ---------- provider routing (Ollama <-> hosted OpenAI-compatible) ----------
 
-DEVANAGARI_RE = re.compile(r"[ऀ-ॿ]")
+def _ollama_reachable() -> bool:
+    try:
+        urllib.request.urlopen(f"{OLLAMA_URL}/api/tags", timeout=3)
+        return True
+    except Exception:
+        return False
+
+
+def _use_hosted() -> bool:
+    if LLM_PROVIDER == "hosted":
+        return True
+    if LLM_PROVIDER == "ollama":
+        return False
+    # auto: prefer local; only use hosted if local is down and hosted is configured
+    return bool(HOSTED_API_URL and HOSTED_API_KEY) and not _ollama_reachable()
+
+
+def _ollama_chat(messages: list[dict], options: dict | None = None) -> str:
+    payload = {"model": CHAT_MODEL, "messages": messages,
+               "stream": False, "think": False, "keep_alive": "30m"}
+    if options:
+        payload["options"] = options
+    resp = _post("/api/chat", payload)
+    return resp["message"].get("content", "").strip()
+
+
+def _hosted_chat(messages: list[dict], options: dict | None = None) -> str:
+    body = {"model": HOSTED_MODEL or CHAT_MODEL, "messages": messages}
+    if options and "num_predict" in options:
+        body["max_tokens"] = options["num_predict"]
+    req = urllib.request.Request(
+        f"{HOSTED_API_URL}/chat/completions", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {HOSTED_API_KEY}"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        resp = json.loads(r.read())
+    return resp["choices"][0]["message"]["content"].strip()
+
+
+def _chat(messages: list[dict], options: dict | None = None) -> str:
+    """Non-streaming chat completion, routed to hosted or local Ollama."""
+    if _use_hosted():
+        try:
+            return _hosted_chat(messages, options)
+        except Exception:
+            pass  # fall through and try local as a last resort
+    return _ollama_chat(messages, options)
+
+
+def _ollama_chat_stream(messages: list[dict], options: dict | None = None):
+    payload = {"model": CHAT_MODEL, "messages": messages,
+               "stream": True, "think": False, "keep_alive": "30m"}
+    if options:
+        payload["options"] = options
+    req = urllib.request.Request(
+        f"{OLLAMA_URL}/api/chat", data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        for line in r:
+            line = line.strip()
+            if not line:
+                continue
+            chunk = json.loads(line)
+            delta = chunk.get("message", {}).get("content", "")
+            if delta:
+                yield delta
+            if chunk.get("done"):
+                break
+
+
+def _hosted_chat_stream(messages: list[dict], options: dict | None = None):
+    body = {"model": HOSTED_MODEL or CHAT_MODEL,
+            "messages": messages, "stream": True}
+    req = urllib.request.Request(
+        f"{HOSTED_API_URL}/chat/completions", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {HOSTED_API_KEY}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        for raw in r:
+            line = raw.decode("utf-8", "ignore").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[len("data:"):].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except Exception:
+                continue
+            delta = chunk.get("choices", [{}])[0].get(
+                "delta", {}).get("content", "")
+            if delta:
+                yield delta
+
+
+def _stream_chat(messages: list[dict], options: dict | None = None):
+    """Streaming chat completion (generator of text deltas), routed to
+    hosted or local Ollama."""
+    if _use_hosted():
+        try:
+            yield from _hosted_chat_stream(messages, options)
+            return
+        except Exception:
+            pass  # fall through and try local as a last resort
+    yield from _ollama_chat_stream(messages, options)
 
 
 def _llm_short(prompt: str) -> str:
     """One short, fast LLM call (no thinking, capped output)."""
     try:
-        resp = _post("/api/chat", {
-            "model": CHAT_MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False, "think": False, "keep_alive": "30m",
-            "options": {"num_predict": 120},
-        }, timeout=60)
-        return resp["message"].get("content", "").strip()
+        return _chat([{"role": "user", "content": prompt}],
+                      options={"num_predict": 120})
     except Exception:
         return ""
+
+
+# ---------- intent routing (Phase 3) ----------
+# Avoids forcing every message through the "answer only from retrieved
+# sections" pipeline — greetings/thanks/meta questions get a direct,
+# canned reply instead of an awkward legal non-answer.
+
+GREETING_RE = re.compile(
+    r"^\s*(hi+|hello+|hey+|yo|hola|namaste|namaskar)\b", re.I)
+THANKS_RE = re.compile(
+    r"\b(thank(s| you)( (very|so) much)?|dhanyabad|thanks a lot)\b", re.I)
+BYE_RE = re.compile(
+    r"^\s*(bye+|goodbye|see you( later)?|ok(ay)? bye|thanks?,? bye)\b", re.I)
+META_RE = re.compile(
+    r"\b(who are you|what are you|what (can|do) you (do|help)|"
+    r"what can you help( me)?( with)?|"
+    r"what is this (app|tool|thing|system)\b|"
+    r"how (do|does) (you|this( app| tool| thing)?) work|"
+    r"what (data|laws?|acts?) (do you have|are (you )?indexed|have you indexed)|"
+    r"what can (i|you) ask)\b", re.I)
+
+
+def classify_intent(query: str) -> str:
+    """Returns 'legal', 'meta', or 'chitchat'. Cheap regex fast-path first;
+    falls back to one fast LLM classification call for anything ambiguous.
+    Fails open to 'legal' so an unclear signal never blocks a real question."""
+    q = query.strip()
+    if not q:
+        return "chitchat"
+    short = len(q.split()) <= 5
+    if short and (GREETING_RE.match(q) or BYE_RE.match(q)):
+        return "chitchat"
+    if THANKS_RE.search(q) and short:
+        return "chitchat"
+    if META_RE.search(q):
+        return "meta"
+    if os.environ.get("SKIP_ROUTING") == "1":
+        return "legal"
+    # Only bother with a classification call for short, ambiguous messages —
+    # anything long enough to be a real question is almost certainly legal.
+    if len(q.split()) > 12:
+        return "legal"
+    label = _llm_short(
+        "Classify the user's message into exactly one label: LEGAL, META, or "
+        "CHITCHAT.\n"
+        "LEGAL = a question about Nepali law, labour rights, the Constitution, "
+        "or a real-life situation a law might cover.\n"
+        "META = a question about the assistant itself (what it can do, how it "
+        "works, what data/laws it has).\n"
+        "CHITCHAT = greetings, thanks, small talk, or anything unrelated to law.\n"
+        f"Reply with ONLY the single label word.\n\nMessage: {query}"
+    ).strip().upper()
+    if "CHITCHAT" in label:
+        return "chitchat"
+    if "META" in label:
+        return "meta"
+    return "legal"
+
+
+# ---------- conversational memory (Phase 3) ----------
+
+def condense_query(query: str, history: list[dict] | None) -> str:
+    """Rewrites a follow-up question into a standalone one using recent
+    chat history, so retrieval doesn't miss context like 'what about that?'.
+    No-op (fast) when there's no history."""
+    if not history:
+        return query
+    recent = history[-3:]
+    convo = "\n".join(f"{h['role']}: {h['content']}" for h in recent)
+    rewritten = _llm_short(
+        "Given this recent conversation and a new follow-up message, rewrite "
+        "the follow-up as a standalone question that includes any implied "
+        "context (replace pronouns like 'that' or partial phrases like 'what "
+        "about X' with the actual subject from the conversation). If the "
+        "follow-up is already standalone, return it unchanged. Reply with "
+        "ONLY the rewritten question, in the same language as the follow-up.\n\n"
+        f"CONVERSATION:\n{convo}\n\nFOLLOW-UP: {query}")
+    return rewritten if rewritten else query
+
+
+# ---------- query preprocessing (Phase 2 tuning) ----------
+
+DEVANAGARI_RE = re.compile(r"[ऀ-ॿ]")
 
 
 def translate_if_nepali(query: str) -> str:
@@ -111,8 +327,44 @@ def get_sec_num(meta: dict) -> str:
     return str(meta.get("section_or_article") or meta.get("section") or "")
 
 
+# ---------- reranker (Phase 3, optional — USE_RERANKER=1) ----------
+# Off by default: adds a heavy dependency (sentence-transformers + torch).
+# When enabled, widens the candidate pool and re-scores it with a
+# multilingual cross-encoder, which is a stronger (and slower) relevance
+# signal than the hybrid vector+keyword score alone.
+
+_reranker = None
+
+
+def _get_reranker():
+    global _reranker
+    if _reranker is None:
+        try:
+            from sentence_transformers import CrossEncoder
+        except ImportError as e:
+            raise RuntimeError(
+                "USE_RERANKER=1 requires sentence-transformers. Install with:\n"
+                "  pip install sentence-transformers"
+            ) from e
+        model_name = os.environ.get("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+        _reranker = CrossEncoder(model_name)
+    return _reranker
+
+
+def rerank(query: str, candidates: list[dict], k: int) -> list[dict]:
+    if os.environ.get("USE_RERANKER") != "1" or not candidates:
+        return candidates[:k]
+    ce = _get_reranker()
+    pairs = [(query, c["text"]) for c in candidates]
+    scores = ce.predict(pairs)
+    for c, s in zip(candidates, scores):
+        c["rerank_score"] = float(s)
+    return sorted(candidates, key=lambda c: -c["rerank_score"])[:k]
+
+
 def retrieve(query: str, k: int = 5) -> list[dict]:
-    """Hybrid retrieval: vector search widened, re-scored with keyword overlap."""
+    """Hybrid retrieval: vector search widened, re-scored with keyword overlap,
+    optionally reranked with a cross-encoder before the final top-k cut."""
     client = chromadb.PersistentClient(path=DB_DIR)
     col = _get_collection(client)
 
@@ -139,20 +391,30 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
                 best[cid] = {"text": doc, "meta": meta, "score": score}
     scored = sorted(best.values(), key=lambda x: -x["score"])
 
-    # Dedupe by section/article number using the get_sec_num helper
+    # Dedupe by section/article number; widen the pool first if a reranker
+    # will make the final cut so it has real candidates to discriminate between.
+    pool_size = k * 3 if os.environ.get("USE_RERANKER") == "1" else k
     seen, out = set(), []
     for s in scored:
         sec = get_sec_num(s["meta"])
         if sec not in seen:
             seen.add(sec)
             out.append(s)
-        if len(out) == k:
+        if len(out) == pool_size:
             break
-    return out
+    return rerank(query, out, k)
 
 
-def answer(query: str, k: int = 5) -> dict:
-    hits = retrieve(query, k)
+def _prepare(query: str, history: list[dict] | None, k: int):
+    """Shared setup for answer()/answer_stream(): routes intent, and — for
+    real legal questions — condenses the query with history, retrieves, and
+    builds the citation context. Returns (intent, sources, context_or_None)."""
+    intent = classify_intent(query)
+    if intent != "legal":
+        return intent, [], None
+
+    standalone_query = condense_query(query, history) if history else query
+    hits = retrieve(standalone_query, k)
 
     context_blocks = []
     for h in hits:
@@ -164,28 +426,56 @@ def answer(query: str, k: int = 5) -> dict:
             f"({h['meta'].get('title', '')})]\n{h['text']}"
         )
     context = "\n\n---\n\n".join(context_blocks)
+    sources = [{"section": get_sec_num(h["meta"]),
+                "title": h["meta"].get("title", ""),
+                "act": h["meta"].get("act", ""),
+                "score": round(h["score"], 3)} for h in hits]
+    return intent, sources, context
 
-    resp = _post("/api/chat", {
-        "model": CHAT_MODEL,
-        "messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
-             f"QUESTION: {query}"},
-        ],
-        "stream": False, "think": False, "keep_alive": "30m",
-        "options": {"num_ctx": 8192},
-    })
-    text = resp["message"].get("content", "").strip()
-    return {"answer": text,
-            "sources": [{"section": get_sec_num(h["meta"]),
-                         "title": h["meta"].get("title", ""),
-                         "act": h["meta"].get("act", ""),
-                         "score": round(h["score"], 3)} for h in hits]}
+
+def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
+    """Non-streaming answer. `history` is a list of {"role","content"} dicts
+    from earlier turns (optional) used to condense follow-up questions."""
+    intent, sources, context = _prepare(query, history, k)
+    if context is None:
+        text = CHITCHAT_REPLY if intent == "chitchat" else META_REPLY
+        return {"answer": text, "sources": [], "intent": intent}
+
+    text = _chat(
+        [{"role": "system", "content": SYSTEM},
+         {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
+          f"QUESTION: {query}"}],
+        options={"num_ctx": 8192},
+    )
+    return {"answer": text, "sources": sources, "intent": intent}
+
+
+def answer_stream(query: str, history: list[dict] | None = None, k: int = 5):
+    """Streaming answer. Returns (sources, generator) — sources are known
+    immediately (retrieval happens before generation starts), and the
+    generator yields answer text as it streams in."""
+    intent, sources, context = _prepare(query, history, k)
+    if context is None:
+        text = CHITCHAT_REPLY if intent == "chitchat" else META_REPLY
+
+        def _canned():
+            yield text
+        return sources, _canned()
+
+    def _gen():
+        yield from _stream_chat(
+            [{"role": "system", "content": SYSTEM},
+             {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
+              f"QUESTION: {query}"}],
+            options={"num_ctx": 8192},
+        )
+    return sources, _gen()
 
 
 if __name__ == "__main__":
     q = " ".join(sys.argv[1:]) or "How many days of maternity leave do I get?"
     result = answer(q)
     print(result["answer"])
-    print("\nSources:", [(s["section"], s["title"])
+    print("\nIntent:", result["intent"])
+    print("Sources:", [(s["section"], s["title"])
           for s in result["sources"]])
