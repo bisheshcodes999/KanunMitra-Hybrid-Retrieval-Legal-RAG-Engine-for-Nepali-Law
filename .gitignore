@@ -1,0 +1,23 @@
+# Virtual environments
+kanunmitra/
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Vector DB / generated indexes (rebuild via index.py)
+db/
+
+# OS / editor lock & temp files
+.~lock.*
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+.env
