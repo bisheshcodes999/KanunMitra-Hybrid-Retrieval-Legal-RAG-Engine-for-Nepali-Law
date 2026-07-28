@@ -26,7 +26,6 @@ COLLECTION = "nepali_law_" + re.sub(r"\W+", "_",
 # LLM_PROVIDER: "ollama" (always local), "hosted" (always the hosted endpoint),
 # or "auto" (prefer local, fall back to hosted only if Ollama is unreachable
 # AND hosted credentials are configured). Any OpenAI-compatible endpoint works
-# (OpenAI, Groq, Together, OpenRouter, ...).
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "auto").strip().lower()
 HOSTED_API_URL = os.environ.get("HOSTED_API_URL", "").strip().rstrip("/")
 HOSTED_API_KEY = os.environ.get("HOSTED_API_KEY", "").strip()

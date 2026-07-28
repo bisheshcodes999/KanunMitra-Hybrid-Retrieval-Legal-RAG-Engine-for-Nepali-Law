@@ -40,5 +40,28 @@
   {"q": "साप्ताहिक बिदा कति दिन हुन्छ?", "expected_sections": ["40"], "difficulty": "nepali", "facts": ["एक दिन|one day|1 day|१ दिन"]},
   {"q": "ओभरटाइम काम गरे बापत कति थप पैसा पाइन्छ?", "expected_sections": ["31"], "difficulty": "nepali", "facts": ["1.5|१.५|डेढ"]},
   {"q": "रोजगारदाताले तलबबाट सञ्चय कोष कति काट्छ?", "expected_sections": ["52"], "difficulty": "nepali", "facts": ["10|१०|दश"]},
-  {"q": "चाडपर्व खर्च पाउने कानूनी व्यवस्था के छ?", "expected_sections": ["37"], "difficulty": "nepali", "facts": ["एक महिना|one month|1 month|१ महिना"]}
+  {"q": "चाडपर्व खर्च पाउने कानूनी व्यवस्था के छ?", "expected_sections": ["37"], "difficulty": "nepali", "facts": ["एक महिना|one month|1 month|१ महिना"]},
+
+  {"q": "नयाँ कामदारको लागि प्रोबेसन अवधि कति महिना हुन्छ?", "expected_sections": ["13"], "difficulty": "nepali", "facts": ["six months|6 months|छ महिना"]},
+  {"q": "उद्योगमा बालबालिकालाई काम गराउन कानूनी रूपमा मिल्छ?", "expected_sections": ["5"], "difficulty": "nepali"},
+  {"q": "विदेशी नागरिकले नेपालमा काम गर्न अनुमति पत्र चाहिन्छ?", "expected_sections": ["22", "23"], "difficulty": "nepali"},
+  {"q": "कामदारलाई ग्रयाच्युटी बापत कति प्रतिशत रकम दिनुपर्छ?", "expected_sections": ["53"], "difficulty": "nepali", "facts": ["8.33|८.३३"]},
+  {"q": "रोजगारदाताले कामदारलाई स्वास्थ्य बीमा गरिदिनुपर्छ?", "expected_sections": ["54"], "difficulty": "nepali", "facts": ["एक लाख|one hundred thousand|100,000|100000|१,००,०००"]},
+  {"q": "कामदारको दुर्घटना बीमा रकम कति हुनुपर्छ?", "expected_sections": ["55"], "difficulty": "nepali", "facts": ["सात लाख|seven hundred thousand|700,000|700000|७,००,०००"]},
+  {"q": "परिवारमा मृत्यु भएमा शोक बिदा पाइन्छ?", "expected_sections": ["48"], "difficulty": "nepali", "facts": ["thirteen|13|तेह्र"]},
+  {"q": "समान काम गरे बापत महिला र पुरुषलाई फरक तलब दिन मिल्छ?", "expected_sections": ["7"], "difficulty": "nepali"},
+  {"q": "वर्षभरिमा तलबसहितको सार्वजनिक बिदा कति दिन पाइन्छ?", "expected_sections": ["41"], "difficulty": "nepali", "facts": ["thirteen|13|तेह्र"]},
+
+  {"q": "मेरो मालिकले मलाई दिनको बाह्र घण्टा काम गराउनुहुन्छ, के यो कानूनी हो?", "expected_sections": ["28"], "difficulty": "nepali", "facts": ["8|eight|आठ"]},
+  {"q": "मेरी श्रीमतीले भर्खरै बच्चा जन्माइन्, म कम्पनीबाट बिदा पाउँछु?", "expected_sections": ["45"], "difficulty": "nepali", "facts": ["fifteen|15|पन्ध्र"]},
+  {"q": "मेरो हजुरआमाको निधन भयो, संस्कारको लागि बिदा पाउन सक्छु?", "expected_sections": ["48"], "difficulty": "nepali"},
+  {"q": "मैले काममा मेसिन बिगारें, मालिकले तलबबाट पैसा काट्नुभयो, यो मिल्छ?", "expected_sections": ["38"], "difficulty": "nepali"},
+
+  {"q": "नेपालको नागरिकता कसरी प्राप्त हुन्छ?", "expected_articles": ["11"], "difficulty": "nepali"},
+  {"q": "संविधानमा स्वतन्त्रताको हकको व्यवस्था छ?", "expected_articles": ["17"], "difficulty": "nepali"},
+  {"q": "समानताको हक भनेको के हो?", "expected_articles": ["18"], "difficulty": "nepali"},
+  {"q": "शिक्षा पाउने हक संविधानले प्रत्याभूत गरेको छ?", "expected_articles": ["31"], "difficulty": "nepali"},
+  {"q": "रोजगारीको हक संविधानमा उल्लेख छ?", "expected_articles": ["33"], "difficulty": "nepali"},
+  {"q": "श्रम गर्ने हक कुन धारामा छ?", "expected_articles": ["34"], "difficulty": "nepali"},
+  {"q": "बालबालिकाको हकको बारेमा संविधानमा के व्यवस्था छ?", "expected_articles": ["39"], "difficulty": "nepali"}
 ]

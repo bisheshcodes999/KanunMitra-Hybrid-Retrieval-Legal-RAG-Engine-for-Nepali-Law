@@ -11,7 +11,8 @@ locally** (Ollama), zero API cost, fully private.
 > and answers only from them — citing sources, refusing to guess.
 
 Currently indexed: **Labour Act, 2017 (2074)** (official Law Commission
-English translation).
+English translation) and the **Constitution of Nepal**, in one shared vector
+collection.
 
 ## How it works
 ```
@@ -92,9 +93,15 @@ Beyond the original single-shot retrieval pipeline:
 
 ## Evaluation — measured, not assumed
 
-`evals/questions.json`: 40 questions with ground-truth sections, in three
-tiers — *easy* (title-keyword questions), *hard* (real-life scenarios with no
-legal vocabulary), *nepali* (Devanagari questions against English law text).
+`evals/questions.json`: 60 questions with ground-truth sections/articles, in
+three tiers — *easy* (title-keyword questions), *hard* (real-life scenarios
+with no legal vocabulary), *nepali* (26 Devanagari questions against the
+English law text — expanded from the original 6 to cover more Labour Act
+sections, scenario-style questions, and, for the first time, the Constitution
+of Nepal — 7 questions with ground truth verified directly against the source
+PDF: citizenship (Art. 11), freedom (Art. 17), equality (Art. 18), education
+(Art. 31), employment (Art. 33), labour (Art. 34), and rights of the child
+(Art. 39)).
 
 **Results across all measured configurations (Recall@5 — was the correct
 section among the 5 given to the generator?):**
@@ -106,6 +113,10 @@ section among the 5 given to the generator?):**
 | nomic + translation + LLM query expansion | 100% | 64% ⚠ | 83% | 85% |
 | bge-m3 + translation | 100% | 93% | 83% | 95% |
 | **bge-m3, native (FINAL)** | **100%** | **93%** | **100%** | **98%** |
+
+*(Table measured against the original 40-question set, before the `nepali`
+tier was expanded to 26 questions including the Constitution — re-run
+`python eval.py` to get current numbers against all 60.)*
 
 The experiment story (every change measured with `python eval.py`):
 
