@@ -54,10 +54,29 @@ Rules:
   provided law does not cover it — NEVER invent legal provisions.
 - When multiple sections/articles are provided, cite the one that actually contains
   the specific rule you are stating, not a neighbouring section.
-- Answer in the same language as the question (English or Nepali).
+- Answer in the same language as the question (English or Nepali) — a
+  language directive is appended to every question to make this explicit;
+  follow it exactly, including in Nepali answers where citations are just
+  as mandatory as in English ones.
 - Be precise with numbers (days, percentages, amounts) — quote them exactly.
 - End with: "This is legal information, not legal advice."
 """
+
+# One-shot example demonstrating a Nepali question answered correctly IN
+# NEPALI, with a citation — local models otherwise tend to drop their
+# citation habit specifically when writing Devanagari (a measured, known
+# failure mode; see faithfulness.py's language-match check).
+_FEWSHOT_NEPALI_CONTEXT = (
+    "[Labour Act, 2017 (2074), Section 44 (Sick leave)]\n"
+    "44. Sick leave: (1) Every worker shall be entitled to twelve days of paid "
+    "sick leave in a year."
+)
+_FEWSHOT_NEPALI_Q = "मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?"
+_FEWSHOT_NEPALI_A = (
+    "तपाईंले वर्षमा १२ दिन तलबसहितको बिरामी बिदा पाउनुहुन्छ "
+    "(Labour Act 2017, Section 44)।\n\n"
+    "This is legal information, not legal advice."
+)
 
 CHITCHAT_REPLY = (
     "Hi! I'm KanunMitra — I answer questions about Nepali law, grounded in the "
@@ -291,6 +310,13 @@ def condense_query(query: str, history: list[dict] | None) -> str:
 DEVANAGARI_RE = re.compile(r"[ऀ-ॿ]")
 
 
+def detect_language(text: str) -> str:
+    """'nepali' if text contains Devanagari script, else 'english'. Used to
+    make the generation language an explicit, deterministic directive rather
+    than something the model has to infer from a system-prompt instruction."""
+    return "nepali" if DEVANAGARI_RE.search(text) else "english"
+
+
 def translate_if_nepali(query: str) -> str:
     if os.environ.get("TRANSLATE_QUERY") != "1":
         return query
@@ -431,6 +457,27 @@ def _prepare(query: str, history: list[dict] | None, k: int):
     return intent, sources, context
 
 
+def _build_messages(query: str, context: str) -> list[dict]:
+    """Builds the message list sent to the generation model: system prompt,
+    a one-shot Nepali example (question + cited answer, in Nepali), then the
+    real question with an explicit, deterministic language directive appended
+    — rather than leaving language-matching to inference from the system
+    prompt alone, which local models don't always follow reliably."""
+    lang = detect_language(query)
+    directive = ("कृपया उत्तर पूर्ण रूपमा नेपाली भाषामा (देवनागरी लिपिमा) दिनुहोस्, "
+                 "अंग्रेजीमा होइन। उद्धरण (citation) दिन नबिर्सनुहोस्।"
+                 if lang == "nepali" else
+                 "Respond in English.")
+    return [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": f"LEGAL SECTIONS:\n{_FEWSHOT_NEPALI_CONTEXT}\n\n"
+         f"QUESTION: {_FEWSHOT_NEPALI_Q}"},
+        {"role": "assistant", "content": _FEWSHOT_NEPALI_A},
+        {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
+         f"QUESTION: {query}\n\n{directive}"},
+    ]
+
+
 def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
     """Non-streaming answer. `history` is a list of {"role","content"} dicts
     from earlier turns (optional) used to condense follow-up questions."""
@@ -439,12 +486,7 @@ def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
         text = CHITCHAT_REPLY if intent == "chitchat" else META_REPLY
         return {"answer": text, "sources": [], "intent": intent}
 
-    text = _chat(
-        [{"role": "system", "content": SYSTEM},
-         {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
-          f"QUESTION: {query}"}],
-        options={"num_ctx": 8192},
-    )
+    text = _chat(_build_messages(query, context), options={"num_ctx": 8192})
     return {"answer": text, "sources": sources, "intent": intent}
 
 
@@ -462,9 +504,7 @@ def answer_stream(query: str, history: list[dict] | None = None, k: int = 5):
 
     def _gen():
         yield from _stream_chat(
-            [{"role": "system", "content": SYSTEM},
-             {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
-              f"QUESTION: {query}"}],
+            _build_messages(query, context),
             options={"num_ctx": 8192},
         )
     return sources, _gen()

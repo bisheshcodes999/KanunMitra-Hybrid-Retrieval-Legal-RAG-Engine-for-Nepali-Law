@@ -15,6 +15,7 @@ db/
 
 # OS / editor lock & temp files
 .~lock.*
+~$*
 *.tmp
 .DS_Store
 Thumbs.db

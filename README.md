@@ -73,6 +73,16 @@ Beyond the original single-shot retrieval pipeline:
   `HOSTED_API_URL`/`HOSTED_API_KEY` are set — useful for demoing the project
   to someone without a local Ollama + model setup. Retrieval/embeddings
   always stay local since they depend on the existing `bge-m3` index.
+- **Deterministic language matching** — a Nepali question getting an English
+  answer (or vice versa) was a real, observed bug: relying purely on "answer
+  in the same language" buried in the system prompt isn't reliable on an 8B
+  local model. `detect_language()` checks the question for Devanagari script
+  in code, and `_build_messages()` appends an explicit per-request directive
+  ("Respond in English." / the Nepali equivalent) instead of leaving it to
+  inference — plus a one-shot Nepali example (question, retrieved section,
+  and a correctly-cited Nepali answer) to reinforce that citations are just
+  as mandatory in Nepali as in English. Measured by `faithfulness.py`'s new
+  language-match check.
 - **MCP server (`mcp_server.py`)** — exposes `ask_nepali_law` and
   `list_indexed_laws` as tools any MCP-compatible client (Claude Desktop,
   Claude Code, Cowork) can call directly in conversation, not just through
@@ -150,6 +160,7 @@ questions and checks three properties against the golden dataset:
 | Citation accuracy | **90%** (36/40) | answer cites a ground-truth section |
 | Citations grounded | **98%** (39/40) | no citation to a section the model wasn't shown |
 | Fact accuracy | **92%** (23/25) | verified numbers ("14 weeks", "1.5×", "Rs 700,000") appear correctly |
+| Language match | *(new — not yet re-measured)* | does a Nepali question get a Nepali answer, and vice versa (`check_language_match()`) |
 
 Measured findings:
 

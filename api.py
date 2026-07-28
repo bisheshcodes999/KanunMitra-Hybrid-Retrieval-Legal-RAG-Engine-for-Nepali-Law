@@ -79,9 +79,7 @@ def ask_stream(req: AskRequest):
             yield text
             return
         yield from rag._stream_chat(
-            [{"role": "system", "content": rag.SYSTEM},
-             {"role": "user", "content": f"LEGAL SECTIONS:\n{context}\n\n"
-              f"QUESTION: {req.question}"}],
+            rag._build_messages(req.question, context),
             options={"num_ctx": 8192},
         )
 

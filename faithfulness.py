@@ -10,6 +10,9 @@ This measures whether the model's ANSWERS are correct and honest (generation):
      ("14 weeks", "10 percent", "1.5 times"...) appear in the answer?
      Checked only for the 25 questions with a "facts" field; alternatives
      separated by "|" (English / Nepali numerals both accepted).
+  4. Language match     — does a Nepali question actually get answered in
+     Nepali, and an English one in English? Complements citation/fact
+     accuracy since a correct-but-wrong-language answer isn't a good answer.
 
 NOTE: this runs full generation for every question — expect 10–20 minutes
 on a local model.
@@ -23,7 +26,7 @@ import re
 import time
 from pathlib import Path
 
-from rag import answer
+from rag import answer, detect_language
 
 CITE_RE = re.compile(r"(?:Section|section|सेक्सन|दफा|धारा)\s*([\d०-९]{1,3})")
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -44,6 +47,13 @@ def check_facts(text: str, facts: list[str]) -> list[str]:
     return missing
 
 
+def check_language_match(question: str, text: str) -> bool:
+    """True if the answer's language (Nepali/Devanagari vs English) matches
+    the question's — a Nepali question should get a Nepali answer, and
+    vice versa, not just a correct answer in the wrong language."""
+    return detect_language(question) == detect_language(text)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0,
@@ -56,7 +66,7 @@ def main():
         questions = questions[:args.limit]
 
     n = len(questions)
-    cite_ok = grounded_ok = 0
+    cite_ok = grounded_ok = lang_ok = 0
     fact_n = fact_ok = 0
     problems = []
 
@@ -108,10 +118,21 @@ def main():
                 problems.append(("MISSING_FACT", item["q"],
                                  f"answer lacks: {missing}"))
 
+        # 4. language match: Nepali question -> Nepali answer, and vice versa
+        # (only meaningful when the question actually reached generation)
+        if result.get("intent", "legal") == "legal":
+            if check_language_match(item["q"], text):
+                lang_ok += 1
+            else:
+                problems.append(("LANGUAGE_MISMATCH", item["q"],
+                                 f"question is {detect_language(item['q'])}, "
+                                 f"answer is {detect_language(text)}"))
+
     print("\n================ FAITHFULNESS REPORT ================")
     print(f"Questions run:          {n}")
     print(f"Citation accuracy:      {cite_ok}/{n}  ({cite_ok/n:.0%})")
     print(f"Citations grounded:     {grounded_ok}/{n}  ({grounded_ok/n:.0%})")
+    print(f"Language match:         {lang_ok}/{n}  ({lang_ok/n:.0%})")
     if fact_n:
         print(f"Fact accuracy:          {fact_ok}/{fact_n}  ({fact_ok/fact_n:.0%})"
               f"   (over {fact_n} questions with verified facts)")
