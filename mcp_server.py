@@ -3,8 +3,7 @@ MCP-compatible client (Claude Desktop, Claude Code, Cowork, etc.) can call
 directly in conversation, instead of only through the Streamlit UI or the
 FastAPI service.
 
-Run directly (stdio transport, what MCP clients expect):
-    python mcp_server.py
+
 
 Register with Claude Desktop by adding to claude_desktop_config.json:
 {

@@ -156,6 +156,29 @@ Measured findings:
 - Two answers were faithful but incomplete (correct section, missing the
   specific number) — a distinct failure mode from hallucination.
 
+### Benchmarking: latency and the no-RAG baseline
+
+Retrieval and faithfulness evals measure *correctness*. Two more scripts
+measure the other two things worth knowing before calling a pipeline done:
+
+- **`benchmark_latency.py`** — time-to-first-token and total response time
+  over `evals/questions.json`, so upgrades that trade speed for quality
+  (the reranker, a hosted fallback) are measured, not assumed. Run it under
+  different env vars to compare configs directly:
+  ```bash
+  python benchmark_latency.py --limit 10
+  USE_RERANKER=1 python benchmark_latency.py --limit 10
+  ```
+- **`benchmark_baseline.py`** — answers the same 40 questions with the
+  *same model but zero retrieval*, then reuses `faithfulness.py`'s fact-check
+  logic. This is the number that actually justifies building RAG at all:
+  it shows what the model gets wrong (or invents) about Nepali labour law
+  from its own training data alone, compared against the grounded 92% fact
+  accuracy measured with retrieval.
+  ```bash
+  python benchmark_baseline.py
+  ```
+
 ## Setup
 ```bash
 python -m venv venv && venv\Scripts\activate

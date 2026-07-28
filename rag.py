@@ -11,7 +11,6 @@ import re
 import sys
 import urllib.request
 from pathlib import Path
-
 import chromadb
 
 OLLAMA_URL = os.environ.get(
@@ -205,7 +204,7 @@ def _llm_short(prompt: str) -> str:
     """One short, fast LLM call (no thinking, capped output)."""
     try:
         return _chat([{"role": "user", "content": prompt}],
-                      options={"num_predict": 120})
+                     options={"num_predict": 120})
     except Exception:
         return ""
 

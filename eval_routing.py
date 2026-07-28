@@ -6,7 +6,6 @@ Usage:  python eval_routing.py
 """
 import json
 from pathlib import Path
-
 from rag import classify_intent
 
 
