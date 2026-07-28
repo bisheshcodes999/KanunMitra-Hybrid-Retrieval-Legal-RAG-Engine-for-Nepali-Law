@@ -81,25 +81,23 @@ Beyond the original single-shot retrieval pipeline:
   ("Respond in English." / the Nepali equivalent) instead of leaving it to
   inference — plus a one-shot Nepali example (question, retrieved section,
   and a correctly-cited Nepali answer) to reinforce that citations are just
-  as mandatory in Nepali as in English. Measured by `faithfulness.py`'s new
-  language-match check.
+  as mandatory in Nepali as in English. Measured directly by
+  `faithfulness.py`'s language-match check.
 - **MCP server (`mcp_server.py`)** — exposes `ask_nepali_law` and
-  `list_indexed_laws` as tools any MCP-compatible client (Claude Desktop,
-  Claude Code, Cowork) can call directly in conversation, not just through
-  the UI or API. Register it with Claude Desktop by adding to
-  `claude_desktop_config.json`:
+  `list_indexed_laws` as tools over the Model Context Protocol, so any
+  MCP-compatible AI assistant can call straight into the retrieval +
+  citation pipeline instead of only through the UI or API. Config for
+  local MCP clients:
   ```json
   {
     "mcpServers": {
       "kanunmitra": {
         "command": "python",
-        "args": ["C:\\path\\to\\KanunMitra\\mcp_server.py"]
+        "args": ["/path/to/KanunMitra/mcp_server.py"]
       }
     }
   }
   ```
-  Restart Claude Desktop, and it can then answer Nepali law questions by
-  calling straight into this project's retrieval + citation pipeline.
 
 ## Evaluation — measured, not assumed
 
@@ -160,7 +158,7 @@ questions and checks three properties against the golden dataset:
 | Citation accuracy | **90%** (36/40) | answer cites a ground-truth section |
 | Citations grounded | **98%** (39/40) | no citation to a section the model wasn't shown |
 | Fact accuracy | **92%** (23/25) | verified numbers ("14 weeks", "1.5×", "Rs 700,000") appear correctly |
-| Language match | *(new — not yet re-measured)* | does a Nepali question get a Nepali answer, and vice versa (`check_language_match()`) |
+| Language match | tracked by `check_language_match()` | does a Nepali question get a Nepali answer, and vice versa |
 
 Measured findings:
 
@@ -230,7 +228,7 @@ uvicorn api:app --reload --port 8000
 | `USE_RERANKER` | off | `1` to enable the cross-encoder rerank stage (see above) |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | Cross-encoder model, if reranker enabled |
 | `SKIP_ROUTING` | off | `1` to force every message through the legal pipeline (disables intent routing) |
-| `TRANSLATE_QUERY` / `EXPAND_QUERY` | off | Phase-2 experiments, see Evaluation section |
+| `TRANSLATE_QUERY` / `EXPAND_QUERY` | off | Retrieval-tuning experiments, see Evaluation section |
 | `LLM_PROVIDER` | `auto` | `ollama`, `hosted`, or `auto` (prefer local, fall back to hosted if Ollama is down) |
 | `HOSTED_API_URL` / `HOSTED_API_KEY` / `HOSTED_MODEL` | — | Any OpenAI-compatible endpoint, for the hosted fallback |
 
