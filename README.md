@@ -17,7 +17,8 @@ collection.
 ## How it works
 ```
 law PDF ──ingest.py──▶ section-level chunks (structural chunking by धारा/Section,
-                        metadata: act + chapter + section + title)
+                        metadata: act + chapter + section + title) +
+                        table chunks (pdfplumber, tagged content_type: table)
         ──index.py───▶ ChromaDB vectors (bge-m3 via Ollama)
 question ──rag.py────▶ classify_intent() routes chitchat/meta away from retrieval
                     ──▶ condense_query() folds in chat history for follow-ups
@@ -83,6 +84,17 @@ Beyond the original single-shot retrieval pipeline:
   and a correctly-cited Nepali answer) to reinforce that citations are just
   as mandatory in Nepali as in English. Measured directly by
   `faithfulness.py`'s language-match check.
+- **Table-aware ingestion** — `pypdf`'s plain text extraction reads a PDF
+  linearly, so a table (fee schedules, penalty tables, anything row/column
+  based) comes out as one flattened stream of words with no link between a
+  value and the row it belongs to. `ingest.py` now runs a second pass with
+  `pdfplumber`, which is layout-aware and can detect actual table geometry,
+  and turns each detected table into its own chunk (converted to markdown,
+  tagged `content_type: "table"`) instead of folding it into prose. These
+  chunks are retrieved and embedded like any other chunk, but cite as
+  "Table (page N)" rather than a section number, since a table has none.
+  Charts, diagrams, and scanned/image-only pages aren't handled yet — that
+  needs a vision model, not just better text extraction.
 - **MCP server (`mcp_server.py`)** — exposes `ask_nepali_law` and
   `list_indexed_laws` as tools over the Model Context Protocol, so any
   MCP-compatible AI assistant can call straight into the retrieval +
@@ -238,6 +250,8 @@ uvicorn api:app --reload --port 8000
 - [x] Answer faithfulness eval (are citations correct?)
 - [x] Reranker experiment (`USE_RERANKER=1` — measure Recall@k lift with `eval.py`)
 - [x] Conversational follow-ups, streaming generation, API layer, hosted fallback
+- [x] Table-aware ingestion for documents with fee schedules / tabular data
+- [ ] Chart/diagram and scanned-page handling (vision model)
 - [ ] Link citations to source PDF page numbers
 - [ ] National Civil Code ingestion
 

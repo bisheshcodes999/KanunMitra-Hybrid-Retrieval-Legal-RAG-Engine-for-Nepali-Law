@@ -20,8 +20,8 @@ for turn in st.session_state.history:
         if turn.get("sources"):
             with st.expander("📚 Sources used"):
                 for s in turn["sources"]:
-                    st.markdown(f"- **Section {s['section']}** — {s['title']} "
-                                f"*(relevance {s['score']})*")
+                    st.markdown(f"- **{s.get('label', 'Section ' + s['section'])}** "
+                                f"— {s['title']} *(relevance {s['score']})*")
 
 q = st.chat_input("e.g. How many days of maternity leave am I entitled to? "
                    "(or just say hi!)")
@@ -49,8 +49,8 @@ if q:
         if sources:
             with st.expander("📚 Sources used"):
                 for s in sources:
-                    st.markdown(f"- **Section {s['section']}** — {s['title']} "
-                                f"*(relevance {s['score']})*")
+                    st.markdown(f"- **{s.get('label', 'Section ' + s['section'])}** "
+                                f"— {s['title']} *(relevance {s['score']})*")
     st.session_state.history.append({"role": "assistant",
                                      "content": answer_text,
                                      "sources": sources})

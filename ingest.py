@@ -37,6 +37,56 @@ def extract_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def _rows_to_markdown(rows: list[list]) -> str:
+    """Convert a pdfplumber table (list of rows, each a list of cells) into a
+    markdown table string. Cells can be None (merged/empty cells) — normalize
+    those to '' rather than letting them corrupt the row."""
+    rows = [[(cell or "").strip().replace("\n", " ") for cell in row]
+            for row in rows if row]
+    rows = [r for r in rows if any(r)]
+    if not rows:
+        return ""
+    width = max(len(r) for r in rows)
+    rows = [r + [""] * (width - len(r)) for r in rows]
+    header, *body = rows
+    lines = ["| " + " | ".join(header) + " |",
+             "| " + " | ".join(["---"] * width) + " |"]
+    lines += ["| " + " | ".join(r) + " |" for r in body]
+    return "\n".join(lines)
+
+
+def extract_tables(path: Path, act_name: str) -> list[dict]:
+    """Pull tables out as their own chunks via pdfplumber, which is
+    layout-aware (it can see the grid/whitespace that separates cells) —
+    unlike pypdf's plain extract_text(), which reads a table as one linear
+    stream of words and silently scrambles which value belongs to which row.
+
+    Each table becomes its own chunk (content_type='table'), tagged with the
+    page it came from since tables don't have a section number to cite."""
+    if path.suffix.lower() != ".pdf":
+        return []
+    import pdfplumber
+    prefix = create_act_prefix(act_name)
+    chunks = []
+    with pdfplumber.open(str(path)) as pdf:
+        for page_num, page in enumerate(pdf.pages, start=1):
+            for t_idx, table in enumerate(page.extract_tables(), start=1):
+                md = _rows_to_markdown(table)
+                if not md:
+                    continue
+                chunks.append({
+                    "id": f"{prefix}_table_p{page_num}_{t_idx}",
+                    "act": act_name,
+                    "content_type": "table",
+                    "chapter_or_part": None,
+                    "section_or_article": f"table-p{page_num}-{t_idx}",
+                    "page": page_num,
+                    "title": f"Table (page {page_num})",
+                    "text": md,
+                })
+    return chunks
+
+
 def clean(text: str) -> str:
     for rx in PAGE_ARTIFACTS:
         text = rx.sub("", text)
@@ -93,6 +143,7 @@ def split_sections(text: str, act_name: str) -> list[dict]:
             chunks.append({
                 "id": chunk_id,
                 "act": act_name,
+                "content_type": "prose",
                 "chapter_or_part": parent_structure,
                 "section_or_article": sec_num,
                 "title": title,
@@ -116,11 +167,13 @@ def main():
 
     raw = extract_text(source_path)
     text = clean(raw)
-    new_chunks = split_sections(text, args.act)
+    section_chunks = split_sections(text, args.act)
+    table_chunks = extract_tables(source_path, args.act)
+    new_chunks = section_chunks + table_chunks
 
     if not new_chunks:
         raise SystemExit(
-            f"No sections/articles found in {args.source}. Verify PDF extraction quality.")
+            f"No sections/articles/tables found in {args.source}. Verify PDF extraction quality.")
 
     # Merge strategy: load existing data/chunks.json or initialize new list
     existing_chunks = []
@@ -142,9 +195,10 @@ def main():
         encoding="utf-8"
     )
 
-    secs = {c["section_or_article"] for c in new_chunks}
+    secs = {c["section_or_article"] for c in section_chunks}
     print(
-        f"Added {len(new_chunks)} chunks ({len(secs)} sections/articles) for '{args.act}'.")
+        f"Added {len(new_chunks)} chunks ({len(secs)} sections/articles, "
+        f"{len(table_chunks)} tables) for '{args.act}'.")
     print(f"Total stored chunks in {out_path}: {len(combined_chunks)}")
 
 

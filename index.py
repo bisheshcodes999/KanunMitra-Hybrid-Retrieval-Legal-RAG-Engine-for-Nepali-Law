@@ -54,8 +54,10 @@ def main():
         metadatas = [
             {
                 "act": c.get("act", ""),
+                "content_type": c.get("content_type", "prose"),
                 "chapter_or_part": str(c.get("chapter_or_part") or c.get("chapter") or ""),
                 "section_or_article": str(c.get("section_or_article") or c.get("section") or ""),
+                "page": str(c.get("page") or ""),
                 "title": c.get("title", ""),
             }
             for c in batch

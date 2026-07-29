@@ -16,9 +16,7 @@ Register with Claude Desktop by adding to claude_desktop_config.json:
 }
 """
 from mcp.server.fastmcp import FastMCP
-
 import rag
-
 mcp = FastMCP("kanunmitra")
 
 

@@ -40,6 +40,8 @@ class AskRequest(BaseModel):
 
 class Source(BaseModel):
     section: str
+    label: str
+    content_type: str
     title: str
     act: str
     score: float

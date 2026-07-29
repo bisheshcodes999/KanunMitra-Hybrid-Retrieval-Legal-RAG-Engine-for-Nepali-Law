@@ -47,7 +47,10 @@ Answer the user's question using ONLY the provided legal sections/articles.
 
 Rules:
 - Cite every claim with the act/law name and section or article number, e.g. (Labour Act 2017, Section 45) or (Constitution of Nepal, Article 16).
-- Cite ONLY section/article numbers that appear in the LEGAL SECTIONS provided below.
+- Some provided LEGAL SECTIONS are tables (fee schedules, rate tables, etc.),
+  labeled "Table (page N)" instead of a section number — if a fact comes from
+  one, cite it the same way, e.g. (Labour Act 2017, Table (page 12)).
+- Cite ONLY section/article/table references that appear in the LEGAL SECTIONS provided below.
   Citing any section/article not present there is a serious error — before writing a
   citation, verify that exact number appears in the provided text.
 - If the provided provisions do not answer the question, say clearly that the
@@ -351,6 +354,15 @@ def get_sec_num(meta: dict) -> str:
     return str(meta.get("section_or_article") or meta.get("section") or "")
 
 
+def _cite_tag(meta: dict) -> str:
+    """Human-readable citation tag for a chunk: 'Section 45', 'Article 16', or
+    'Table (page N)' for chunks pulled out of a table rather than prose."""
+    if meta.get("content_type") == "table":
+        return f"Table (page {meta.get('page', '?')})"
+    label = "Article" if "constitution" in meta.get("act", "").lower() else "Section"
+    return f"{label} {get_sec_num(meta)}"
+
+
 # ---------- reranker (Phase 3, optional — USE_RERANKER=1) ----------
 # Off by default: adds a heavy dependency (sentence-transformers + torch).
 # When enabled, widens the candidate pool and re-scores it with a
@@ -442,15 +454,15 @@ def _prepare(query: str, history: list[dict] | None, k: int):
 
     context_blocks = []
     for h in hits:
-        sec_str = get_sec_num(h["meta"])
-        label = "Article" if "constitution" in h["meta"].get(
-            "act", "").lower() else "Section"
+        tag = _cite_tag(h["meta"])
         context_blocks.append(
-            f"[{h['meta'].get('act', '')}, {label} {sec_str} "
+            f"[{h['meta'].get('act', '')}, {tag} "
             f"({h['meta'].get('title', '')})]\n{h['text']}"
         )
     context = "\n\n---\n\n".join(context_blocks)
     sources = [{"section": get_sec_num(h["meta"]),
+                "label": _cite_tag(h["meta"]),
+                "content_type": h["meta"].get("content_type", "prose"),
                 "title": h["meta"].get("title", ""),
                 "act": h["meta"].get("act", ""),
                 "score": round(h["score"], 3)} for h in hits]
