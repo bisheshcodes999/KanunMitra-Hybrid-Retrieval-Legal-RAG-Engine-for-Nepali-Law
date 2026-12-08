@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KanunMitra — Ask Nepali law</title>
+  <meta name="description" content="Answers about Nepali labour and constitutional law, cited to the exact section or article.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23B01E3B'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='serif'%3E%C2%A7%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#question">Skip to the question box</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-np" lang="ne">कानुनमित्र</span>
+      <span class="brand-en">KanunMitra</span>
+    </div>
+    <p class="coverage" id="coverage" data-i18n="coverage">Answers from the Labour Act, 2017 and the Constitution of Nepal</p>
+    <div class="masthead-tools">
+      <span class="status" id="status" role="status"><span class="dot"></span><span class="status-text" data-i18n="checking">Checking model</span></span>
+      <div class="lang-switch" role="group" aria-label="Interface language">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="ne" aria-pressed="false" lang="ne">नेपाली</button>
+      </div>
+      <button type="button" class="ghost" id="new-chat" data-i18n="newChat">New conversation</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="conversation" aria-label="Conversation">
+      <div class="thread" id="thread" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <h1 data-i18n="welcomeTitle">Ask what the law says about your situation.</h1>
+          <p class="welcome-lead" data-i18n="welcomeLead">Every answer quotes the section or article it comes from, so you can read the law yourself. Ask in English or Nepali.</p>
+          <div class="starters" id="starters"></div>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <label class="visually-hidden" for="question" data-i18n="askLabel">Your question</label>
+        <textarea id="question" rows="1" maxlength="1000" required
+          data-i18n-placeholder="placeholder"
+          placeholder="e.g. How many days of sick leave do I get in a year?"></textarea>
+        <button type="submit" class="ask" id="ask" data-i18n="ask">Ask</button>
+      </form>
+      <p class="fine-print" data-i18n="disclaimer">This is legal information from the official text of the law, not legal advice. For your own case, speak to a lawyer or your District Labour Office.</p>
+    </section>
+
+    <aside class="margin" id="margin" aria-labelledby="margin-title">
+      <div class="margin-head">
+        <h2 id="margin-title" data-i18n="provisions">Provisions</h2>
+        <button type="button" class="ghost close-margin" id="close-margin" data-i18n="close">Close</button>
+      </div>
+      <div class="margin-body" id="provisions">
+        <p class="margin-empty" data-i18n="marginEmpty">The sections and articles an answer relies on will appear here, in full, so you can check them.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

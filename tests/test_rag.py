@@ -173,3 +173,13 @@ def test_chitchat_answer_needs_no_backend(no_llm):
     result = rag.answer("hi")
     assert result == {"answer": rag.CHITCHAT_REPLY, "sources": [],
                       "intent": "chitchat"}
+
+
+def test_sources_include_provision_text(fake_backend, no_llm):
+    fake_backend([("labour_s45", LABOUR, "45", 0.1)])
+    intent, sources, context = rag._prepare(
+        "My employer refuses maternity leave, how many weeks am I entitled to by law?",
+        None, 5)
+    assert intent == "legal"
+    assert sources[0]["text"] == "text of labour_s45"
+    assert "text of labour_s45" in context

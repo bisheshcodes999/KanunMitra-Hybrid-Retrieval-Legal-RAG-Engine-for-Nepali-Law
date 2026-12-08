@@ -249,11 +249,23 @@ python ingest.py data/labour_act.pdf
 python index.py
 python eval.py                  # measure retrieval quality
 python eval_routing.py          # measure chitchat/meta/legal routing accuracy
-streamlit run app.py            # ask away
 
-# optional: run the API instead of / alongside the UI
+# ask away: the web UI and the API run together
 uvicorn api:app --reload --port 8000
+# then open http://localhost:8000  (API docs at /docs)
+
+# the original Streamlit UI still works too
+streamlit run app.py
 ```
+
+### Web UI
+`web/` is a dependency-free page (HTML, CSS, vanilla JS) served by `api.py`.
+It streams answers from `/ask/stream`, turns every citation in an answer into
+a link, and shows the cited sections and articles in full in a side column,
+so a reader can check the answer against the law. A citation that doesn't
+match anything retrieved is shown as unverified. The interface switches
+between English and Nepali, and it uses system fonts only, so it loads
+nothing from the internet.
 
 ### Optional environment variables
 | Variable | Default | Purpose |
@@ -276,6 +288,7 @@ uvicorn api:app --reload --port 8000
 - [x] Conversational follow-ups, streaming generation, API layer, hosted fallback
 - [x] Table-aware ingestion for documents with fee schedules / tabular data
 - [x] LangSmith dataset + experiment tracking (optional, see below)
+- [x] Web UI with clickable citations and the cited provisions shown in full
 - [ ] Chart/diagram and scanned-page handling (vision model)
 - [ ] Link citations to source PDF page numbers
 - [ ] National Civil Code ingestion

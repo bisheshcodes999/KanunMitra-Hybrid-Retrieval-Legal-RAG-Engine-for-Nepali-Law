@@ -3,6 +3,7 @@ Streamlit UI (app.py), so the pipeline is usable outside a browser (curl,
 another frontend, integration tests) and the UI and the logic stay decoupled.
 
 Run:    uvicorn api:app --reload --port 8000
+Web UI: http://localhost:8000/          (the page in web/)
 Docs:   http://localhost:8000/docs
 
 Example:
@@ -11,11 +12,14 @@ Example:
         -d '{"question": "How many days of maternity leave do I get?"}'
 """
 import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 import rag
 
@@ -35,7 +39,7 @@ class Turn(BaseModel):
 class AskRequest(BaseModel):
     question: str
     history: Optional[list[Turn]] = None
-    k: int = 5
+    k: int = Field(5, ge=1, le=10)
 
 
 class Source(BaseModel):
@@ -45,6 +49,7 @@ class Source(BaseModel):
     title: str
     act: str
     score: float
+    text: str = ""
 
 
 class AskResponse(BaseModel):
@@ -57,6 +62,27 @@ class AskResponse(BaseModel):
 def health():
     """Liveness check — does not verify Ollama/hosted connectivity."""
     return {"status": "ok"}
+
+
+@lru_cache(maxsize=1)
+def _indexed_acts() -> list[str]:
+    """Act names in data/chunks.json, in the order they were ingested."""
+    path = Path(__file__).parent / "data" / "chunks.json"
+    acts = []
+    for c in json.loads(path.read_text(encoding="utf-8")):
+        if c.get("act") and c["act"] not in acts:
+            acts.append(c["act"])
+    return acts
+
+
+@app.get("/status")
+def status():
+    """What the web UI shows in its header: which acts are indexed, and
+    whether a model is reachable to answer with (local Ollama, or a hosted
+    fallback if one is configured)."""
+    hosted = bool(rag.HOSTED_API_URL and rag.HOSTED_API_KEY)
+    return {"acts": _indexed_acts(),
+            "model_ready": rag._ollama_reachable() or hosted}
 
 
 @app.post("/ask", response_model=AskResponse)
@@ -86,3 +112,8 @@ def ask_stream(req: AskRequest):
         )
 
     return StreamingResponse(event_stream(), media_type="text/plain")
+
+
+# The web UI. Mounted last so the API routes above take precedence.
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "web", html=True),
+          name="web")

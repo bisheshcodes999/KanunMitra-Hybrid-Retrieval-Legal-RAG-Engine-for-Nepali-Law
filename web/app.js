@@ -1,0 +1,538 @@
+/* KanunMitra web UI: talks to api.py's /status and /ask/stream.
+   No build step, no dependencies, nothing loaded from the internet. */
+"use strict";
+
+// ---------- copy, in both languages ----------
+
+const STRINGS = {
+  en: {
+    coverage: "Answers from the Labour Act, 2017 and the Constitution of Nepal",
+    checking: "Checking model",
+    ready: "Model ready",
+    down: "Model offline",
+    newChat: "New conversation",
+    welcomeTitle: "Ask what the law says about your situation.",
+    welcomeLead: "Every answer quotes the section or article it comes from, so you can read the law yourself. Ask in English or Nepali.",
+    askLabel: "Your question",
+    placeholder: "e.g. How many days of sick leave do I get in a year?",
+    ask: "Ask",
+    stop: "Stop",
+    disclaimer: "This is legal information from the official text of the law, not legal advice. For your own case, speak to a lawyer or your District Labour Office.",
+    provisions: "Provisions",
+    close: "Close",
+    marginEmpty: "The sections and articles an answer relies on will appear here, in full, so you can check them.",
+    marginFor: "For: ",
+    searching: "Searching the law…",
+    cited: "Cited in the answer",
+    alsoSearched: "Also searched, not cited",
+    retrieved: "Found for this question",
+    readText: "Read the text",
+    showProvisions: (n) => `Show provisions (${n})`,
+    copy: "Copy answer",
+    copied: "Copied",
+    unverified: "This citation is not in the text KanunMitra retrieved. Check it before relying on it.",
+    errNoModel: "KanunMitra couldn't reach the language model, so this question wasn't answered. Start Ollama with bge-m3 and your chat model (or configure a hosted model), then ask again.",
+    errCut: "The answer stopped before it finished. Ask again to get the full answer.",
+    errStopped: "Stopped.",
+    details: "Technical details",
+    starterGroups: [
+      { act: "Labour Act, 2017", items: [
+        "How many days of maternity leave do I get?",
+        "How much sick leave am I entitled to each year?",
+        "Is my employer required to pay a festival allowance?",
+        "How is gratuity calculated and paid?",
+      ]},
+      { act: "Constitution of Nepal", items: [
+        "What does the Constitution say about the right to equality?",
+        "What rights do workers have under the Constitution?",
+      ]},
+    ],
+  },
+  ne: {
+    coverage: "श्रम ऐन, २०७४ र नेपालको संविधानबाट उत्तर",
+    checking: "मोडेल जाँच गर्दै",
+    ready: "मोडेल तयार",
+    down: "मोडेल बन्द",
+    newChat: "नयाँ कुराकानी",
+    welcomeTitle: "तपाईंको अवस्थाबारे कानुन के भन्छ, सोध्नुहोस्।",
+    welcomeLead: "हरेक उत्तरले आफू आधारित दफा वा धारा उल्लेख गर्छ, ताकि तपाईं आफैं कानुन पढ्न सक्नुहुन्छ। नेपाली वा अंग्रेजीमा सोध्नुहोस्।",
+    askLabel: "तपाईंको प्रश्न",
+    placeholder: "जस्तै: मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?",
+    ask: "सोध्नुहोस्",
+    stop: "रोक्नुहोस्",
+    disclaimer: "यो कानुनको आधिकारिक पाठमा आधारित कानुनी जानकारी हो, कानुनी सल्लाह होइन। आफ्नो मुद्दाका लागि वकिल वा जिल्ला श्रम कार्यालयसँग सम्पर्क गर्नुहोस्।",
+    provisions: "प्रावधानहरू",
+    close: "बन्द गर्नुहोस्",
+    marginEmpty: "उत्तरले आधार लिएका दफा र धाराहरू यहाँ पूरा देखिनेछन्, ताकि तपाईं जाँच गर्न सक्नुहुन्छ।",
+    marginFor: "प्रश्न: ",
+    searching: "कानुन खोज्दै…",
+    cited: "उत्तरमा उल्लेख गरिएका",
+    alsoSearched: "खोजिएका तर उल्लेख नगरिएका",
+    retrieved: "यस प्रश्नका लागि भेटिएका",
+    readText: "पाठ पढ्नुहोस्",
+    showProvisions: (n) => `प्रावधानहरू हेर्नुहोस् (${n})`,
+    copy: "उत्तर कपी गर्नुहोस्",
+    copied: "कपी भयो",
+    unverified: "यो उद्धरण कानुनमित्रले भेटेको पाठमा छैन। भरोसा गर्नुअघि जाँच गर्नुहोस्।",
+    errNoModel: "कानुनमित्र भाषा मोडेलसम्म पुग्न सकेन, त्यसैले यो प्रश्नको उत्तर आएन। bge-m3 र च्याट मोडेलसहित Ollama सुरु गर्नुहोस् (वा होस्टेड मोडेल मिलाउनुहोस्), अनि फेरि सोध्नुहोस्।",
+    errCut: "उत्तर पूरा हुनुअघि नै रोकियो। पूरा उत्तरका लागि फेरि सोध्नुहोस्।",
+    errStopped: "रोकियो।",
+    details: "प्राविधिक विवरण",
+    starterGroups: [
+      { act: "श्रम ऐन, २०७४", items: [
+        "मलाई कति दिन प्रसूति बिदा पाइन्छ?",
+        "मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?",
+        "रोजगारदाताले चाडपर्व खर्च दिनैपर्छ?",
+        "उपदान कसरी हिसाब गरिन्छ र दिइन्छ?",
+      ]},
+      { act: "नेपालको संविधान", items: [
+        "समानताको हकबारे संविधानले के भन्छ?",
+        "संविधानअनुसार श्रमिकका के हकहरू छन्?",
+      ]},
+    ],
+  },
+};
+
+let lang = localStorage.getItem("km-lang") === "ne" ? "ne" : "en";
+const t = (key) => STRINGS[lang][key];
+
+// ---------- state ----------
+
+const turns = [];          // {question, answer, sources, intent, error, done}
+let activeTurn = -1;       // whose provisions the margin is showing
+let controller = null;     // AbortController for the answer in progress
+
+const $ = (sel) => document.querySelector(sel);
+const thread = $("#thread");
+const form = $("#composer");
+const input = $("#question");
+const askBtn = $("#ask");
+const margin = $("#margin");
+const provisionsEl = $("#provisions");
+
+// ---------- text helpers ----------
+
+const escapeHtml = (s) => s.replace(/[&<>"]/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const DEVA_DIGITS = "०१२३४५६७८९";
+const toAscii = (s) => s.replace(/[०-९]/g, (d) => String(DEVA_DIGITS.indexOf(d)));
+
+const isConstitution = (act) => /constitution|संविधान/i.test(act || "");
+
+// Matches "Section 45", "Section 45(1)", "Article 16(2)", "दफा ४५", "धारा १६",
+// and "Table (page 12)" — the citation forms rag.py's prompt asks for.
+const CITE_RE = /(Section|Article|दफा|धारा)\s*([0-9०-९]+)((?:\s?\([0-9०-९a-z]+\))*)|Table \(page ([0-9]+)\)/g;
+
+function parseCite(match) {
+  const [, word, num, sub, tablePage] = match;
+  if (tablePage) return { kind: "table", num: tablePage };
+  const kind = /Article|धारा/.test(word) ? "article" : "section";
+  return { kind, num: toAscii(num), sub };
+}
+
+function findSource(cite, sources) {
+  if (cite.kind === "table") {
+    return sources.findIndex((s) => s.content_type === "table"
+      && new RegExp(`page ${cite.num}\\b`).test(s.label));
+  }
+  const exact = sources.findIndex((s) => String(s.section) === cite.num
+    && s.content_type !== "table"
+    && (cite.kind === "article") === isConstitution(s.act));
+  if (exact !== -1) return exact;
+  const loose = sources.filter((s) => String(s.section) === cite.num);
+  return loose.length === 1 ? sources.indexOf(loose[0]) : -1;
+}
+
+// Minimal markdown: paragraphs, bullet/numbered lists, **bold**. Citations
+// become buttons that open the provision in the margin.
+function renderAnswer(text, sources, turnIndex) {
+  const inline = (s) => escapeHtml(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(CITE_RE, (...m) => {
+      const cite = parseCite(m);
+      const idx = findSource(cite, sources);
+      if (idx === -1) {
+        return `<button type="button" class="cite unverified" title="${escapeHtml(t("unverified"))}">${m[0]}</button>`;
+      }
+      return `<button type="button" class="cite" data-turn="${turnIndex}" data-src="${idx}" aria-controls="margin">${m[0]}</button>`;
+    });
+
+  return text.trim().split(/\n\s*\n/).map((block) => {
+    const lines = block.split("\n").filter((l) => l.trim());
+    if (lines.length && lines.every((l) => /^\s*[-*•]\s+/.test(l))) {
+      return "<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>`).join("") + "</ul>";
+    }
+    if (lines.length && lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
+      return "<ol>" + lines.map((l) => `<li>${inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>`).join("") + "</ol>";
+    }
+    return `<p>${lines.map(inline).join("<br>")}</p>`;
+  }).join("");
+}
+
+function citedIndexes(text, sources) {
+  const found = new Set();
+  for (const m of text.matchAll(CITE_RE)) {
+    const idx = findSource(parseCite(m), sources);
+    if (idx !== -1) found.add(idx);
+  }
+  return found;
+}
+
+// Provision text from the PDFs is hard-wrapped; re-flow it into one
+// paragraph per subsection, proviso and explanation.
+function renderProvisionText(src) {
+  if (src.content_type === "table") return renderTable(src.text);
+  const body = (src.text || "")
+    .replace(/^\s*\d+\.\s+[^:\n]{2,120}:\s*/, "")   // the heading is shown above
+    .replace(/\s*\n\s*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/(\w)- (?=\w)/g, "$1-")               // "sub- section" from a wrap
+    .trim();
+  // New paragraph at a subsection marker only when it starts a sentence,
+  // so "referred to in sub-section (1) shall..." stays in one piece.
+  return body
+    .split(/(?<=[.:;])\s(?=\(\d+\)\s)|\s(?=Provided that)|\s(?=Explanation:)/)
+    .map((p) => `<p${/^(Provided that|Explanation:)/.test(p) ? ' class="proviso"' : ""}>${escapeHtml(p)}</p>`)
+    .join("");
+}
+
+function renderTable(md) {
+  const rows = (md || "").trim().split("\n")
+    .filter((r) => !/^\|\s*-{3}/.test(r))
+    .map((r) => r.replace(/^\||\|$/g, "").split("|").map((c) => escapeHtml(c.trim())));
+  if (!rows.length) return "";
+  const [head, ...body] = rows;
+  return `<table><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${
+    body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+function provisionNumber(src) {
+  if (src.content_type === "table") return `p.${(src.label.match(/\d+/) || ["?"])[0]}`;
+  return escapeHtml(String(src.section));
+}
+
+function provisionKind(src) {
+  if (src.content_type === "table") return src.act;
+  return `${src.act}, ${isConstitution(src.act) ? "Article" : "Section"} ${src.section}`;
+}
+
+// ---------- the margin ----------
+
+function renderMargin(turnIndex) {
+  activeTurn = turnIndex;
+  const turn = turns[turnIndex];
+  if (!turn || !turn.sources.length) {
+    provisionsEl.innerHTML = `<p class="margin-empty">${escapeHtml(t("marginEmpty"))}</p>`;
+    $("#margin-title").textContent = t("provisions");
+    return;
+  }
+  $("#margin-title").innerHTML = `${escapeHtml(t("provisions"))}<span class="sub">${
+    escapeHtml(t("marginFor") + turn.question)}</span>`;
+
+  const provision = (src, i, cited) => {
+    const id = `prov-${turnIndex}-${i}`;
+    const head = `
+      <div class="provision-num" aria-hidden="true">${provisionNumber(src)}</div>
+      <div>
+        <h3 class="provision-title">${escapeHtml(src.title || src.label)}</h3>
+        <p class="provision-act">${escapeHtml(provisionKind(src))}</p>`;
+    const text = `<div class="provision-text">${renderProvisionText(src)}</div>`;
+    const cls = `provision${src.content_type === "table" ? " table-provision" : ""}${cited ? "" : " uncited"}`;
+    return cited
+      ? `<article class="${cls}" id="${id}">${head}${text}</div></article>`
+      : `<article class="${cls}" id="${id}">${head}<details><summary>${escapeHtml(t("readText"))}</summary>${text}</details></div></article>`;
+  };
+
+  let html;
+  if (!turn.done) {
+    html = `<h3 class="provision-group-title">${escapeHtml(t("retrieved"))}</h3>`
+      + turn.sources.map((s, i) => provision(s, i, true)).join("");
+  } else {
+    const cited = citedIndexes(turn.answer, turn.sources);
+    const citedList = turn.sources.map((s, i) => [s, i]).filter(([, i]) => cited.has(i));
+    const rest = turn.sources.map((s, i) => [s, i]).filter(([, i]) => !cited.has(i));
+    html = "";
+    if (citedList.length) {
+      html += `<h3 class="provision-group-title">${escapeHtml(t("cited"))}</h3>`
+        + citedList.map(([s, i]) => provision(s, i, true)).join("");
+    }
+    if (rest.length) {
+      html += `<h3 class="provision-group-title">${escapeHtml(citedList.length ? t("alsoSearched") : t("retrieved"))}</h3>`
+        + rest.map(([s, i]) => provision(s, i, !citedList.length)).join("");
+    }
+  }
+  provisionsEl.innerHTML = html;
+  provisionsEl.scrollTop = 0;
+}
+
+function showProvision(turnIndex, srcIndex) {
+  if (activeTurn !== turnIndex) renderMargin(turnIndex);
+  margin.classList.add("open");
+  const el = document.getElementById(`prov-${turnIndex}-${srcIndex}`);
+  if (!el) return;
+  const details = el.querySelector("details");
+  if (details) details.open = true;
+  el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1400);
+}
+
+// ---------- the thread ----------
+
+function turnElement(i) {
+  let el = document.getElementById(`turn-${i}`);
+  if (!el) {
+    el = document.createElement("article");
+    el.className = "turn";
+    el.id = `turn-${i}`;
+    thread.appendChild(el);
+  }
+  return el;
+}
+
+function renderTurn(i) {
+  const turn = turns[i];
+  const el = turnElement(i);
+  let body;
+  if (turn.error && !turn.answer) {
+    body = `<div class="error" role="alert"><p>${escapeHtml(turn.error.message)}</p>${
+      turn.error.detail ? `<details><summary>${escapeHtml(t("details"))}</summary>${escapeHtml(turn.error.detail)}</details>` : ""}</div>`;
+  } else if (!turn.answer && !turn.done) {
+    body = `<p class="searching">${escapeHtml(t("searching"))}</p>`;
+  } else {
+    body = `<div class="answer${turn.done ? "" : " pending"}">${renderAnswer(turn.answer, turn.sources, i)}</div>`;
+    if (turn.error) body += `<div class="error" role="alert"><p>${escapeHtml(turn.error.message)}</p></div>`;
+    if (turn.done) {
+      body += `<div class="turn-tools">${
+        turn.sources.length ? `<button type="button" class="ghost" data-show="${i}">${escapeHtml(t("showProvisions")(turn.sources.length))}</button>` : ""}
+        <button type="button" class="ghost" data-copy="${i}">${escapeHtml(t("copy"))}</button></div>`;
+    }
+  }
+  el.innerHTML = `<h2 class="question">${escapeHtml(turn.question)}</h2>${body}`;
+}
+
+function scrollToBottom() {
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function historyForModel() {
+  return turns.filter((x) => x.done && !x.error && x.answer)
+    .slice(-3)
+    .flatMap((x) => [{ role: "user", content: x.question },
+                     { role: "assistant", content: x.answer }]);
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || controller) return;
+  $("#welcome")?.remove();
+
+  const history = historyForModel();
+  const i = turns.push({ question, answer: "", sources: [], intent: "", error: null, done: false }) - 1;
+  renderTurn(i);
+  scrollToBottom();
+  setBusy(true);
+
+  controller = new AbortController();
+  let frame = 0;
+  const paint = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; renderTurn(i); scrollToBottom(); });
+  };
+
+  try {
+    const res = await fetch("/ask/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, history }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw Object.assign(new Error(`HTTP ${res.status}`), { noModel: true, detail: await res.text() });
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let gotMeta = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      if (!gotMeta) {
+        const nl = buffer.indexOf("\n");
+        if (nl === -1) continue;
+        const meta = JSON.parse(buffer.slice(0, nl));
+        turns[i].sources = meta.sources || [];
+        turns[i].intent = meta.intent;
+        buffer = buffer.slice(nl + 1);
+        gotMeta = true;
+        if (turns[i].sources.length) renderMargin(i);
+      }
+      turns[i].answer += buffer;
+      buffer = "";
+      paint();
+    }
+    turns[i].answer += decoder.decode();
+    if (!gotMeta) throw Object.assign(new Error("Empty response"), { noModel: true });
+  } catch (err) {
+    if (err.name === "AbortError") {
+      turns[i].error = { message: t("errStopped") };
+    } else if (err.noModel || !turns[i].answer) {
+      turns[i].error = { message: t("errNoModel"), detail: err.detail || String(err) };
+    } else {
+      turns[i].error = { message: t("errCut"), detail: String(err) };
+    }
+  } finally {
+    cancelAnimationFrame(frame);
+    turns[i].done = true;
+    controller = null;
+    setBusy(false);
+    renderTurn(i);
+    if (turns[i].sources.length) renderMargin(i);
+    scrollToBottom();
+    input.focus();
+  }
+}
+
+function setBusy(busy) {
+  askBtn.textContent = busy ? t("stop") : t("ask");
+  askBtn.classList.toggle("stop", busy);
+  askBtn.type = busy ? "button" : "submit";
+}
+
+// ---------- welcome ----------
+
+function renderStarters() {
+  const box = $("#starters");
+  if (!box) return;
+  box.innerHTML = t("starterGroups").map((g) => `
+    <div class="starter-group">
+      <h2>${escapeHtml(g.act)}</h2>
+      <ul class="starter-list">${g.items.map((q) =>
+        `<li><button type="button" class="starter">${escapeHtml(q)}</button></li>`).join("")}</ul>
+    </div>`).join("");
+}
+
+// ---------- language ----------
+
+function applyLanguage() {
+  document.documentElement.lang = lang === "ne" ? "ne" : "en";
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const v = t(el.dataset.i18n);
+    if (typeof v === "string") el.textContent = v;
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll(".lang-switch button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+  });
+  renderStarters();
+  updateStatusText();
+  setBusy(Boolean(controller));
+  turns.forEach((_, i) => renderTurn(i));
+  if (activeTurn !== -1) renderMargin(activeTurn);
+}
+
+// ---------- model status ----------
+
+let modelReady = null;
+
+function updateStatusText() {
+  const el = $("#status");
+  el.classList.toggle("ready", modelReady === true);
+  el.classList.toggle("down", modelReady === false);
+  el.querySelector(".status-text").textContent =
+    modelReady === null ? t("checking") : modelReady ? t("ready") : t("down");
+  el.title = el.querySelector(".status-text").textContent;
+}
+
+async function checkStatus() {
+  try {
+    const res = await fetch("/status");
+    const data = await res.json();
+    modelReady = Boolean(data.model_ready);
+  } catch {
+    modelReady = false;
+  }
+  updateStatusText();
+}
+
+// ---------- events ----------
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (controller) return;   // an answer is still streaming; keep the draft
+  const q = input.value;
+  input.value = "";
+  autosize();
+  ask(q);
+});
+
+askBtn.addEventListener("click", () => {
+  if (controller) controller.abort();
+});
+
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = `${input.scrollHeight}px`;
+}
+input.addEventListener("input", autosize);
+
+document.addEventListener("click", async (e) => {
+  const starter = e.target.closest(".starter");
+  if (starter) { ask(starter.textContent); return; }
+
+  const cite = e.target.closest(".cite[data-src]");
+  if (cite) { showProvision(Number(cite.dataset.turn), Number(cite.dataset.src)); return; }
+
+  const show = e.target.closest("[data-show]");
+  if (show) { renderMargin(Number(show.dataset.show)); margin.classList.add("open"); return; }
+
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    await navigator.clipboard.writeText(turns[Number(copy.dataset.copy)].answer);
+    copy.textContent = t("copied");
+    setTimeout(() => { copy.textContent = t("copy"); }, 1500);
+    return;
+  }
+
+  const langBtn = e.target.closest(".lang-switch button");
+  if (langBtn) {
+    lang = langBtn.dataset.lang;
+    localStorage.setItem("km-lang", lang);
+    applyLanguage();
+  }
+});
+
+$("#close-margin").addEventListener("click", () => margin.classList.remove("open"));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") margin.classList.remove("open");
+});
+
+$("#new-chat").addEventListener("click", () => {
+  if (controller) controller.abort();
+  turns.length = 0;
+  activeTurn = -1;
+  thread.innerHTML = "";
+  const welcome = document.createElement("div");
+  welcome.className = "welcome";
+  welcome.id = "welcome";
+  welcome.innerHTML = `<h1 data-i18n="welcomeTitle"></h1><p class="welcome-lead" data-i18n="welcomeLead"></p><div class="starters" id="starters"></div>`;
+  thread.appendChild(welcome);
+  renderMargin(-1);
+  applyLanguage();
+  input.focus();
+});
+
+applyLanguage();
+checkStatus();
+setInterval(checkStatus, 30000);

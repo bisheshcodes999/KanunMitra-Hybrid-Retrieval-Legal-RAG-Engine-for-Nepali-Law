@@ -511,7 +511,9 @@ def _prepare(query: str, history: list[dict] | None, k: int):
                 "content_type": h["meta"].get("content_type", "prose"),
                 "title": h["meta"].get("title", ""),
                 "act": h["meta"].get("act", ""),
-                "score": round(h["score"], 3)} for h in hits]
+                "score": round(h["score"], 3),
+                # the provision text itself, so a UI can show what was cited
+                "text": h["text"]} for h in hits]
     return intent, sources, context
 
 
