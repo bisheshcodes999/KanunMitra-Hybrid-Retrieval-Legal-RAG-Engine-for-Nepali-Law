@@ -1,6 +1,7 @@
-"""KanunMitra API — FastAPI service exposing the same RAG core as the
-Streamlit UI (app.py), so the pipeline is usable outside a browser (curl,
-another frontend, integration tests) and the UI and the logic stay decoupled.
+"""KanunMitra API — FastAPI service exposing the RAG core (rag.py) and
+serving the web UI (web/). The same endpoints are usable outside a browser
+(curl, another frontend, integration tests), so the UI and the logic stay
+decoupled.
 
 Run:    uvicorn api:app --reload --port 8000
 Web UI: http://localhost:8000/          (the page in web/)

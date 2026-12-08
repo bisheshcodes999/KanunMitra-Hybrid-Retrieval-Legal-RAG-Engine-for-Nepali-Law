@@ -1,6 +1,6 @@
 """KanunMitra MCP server — exposes the RAG core (rag.py) as tools any
 MCP-compatible client (Claude Desktop, Claude Code, Cowork, etc.) can call
-directly in conversation, instead of only through the Streamlit UI or the
+directly in conversation, instead of only through the web UI or the
 FastAPI service.
 
 Hooked into Claude Desktop with this entry in claude_desktop_config.json:

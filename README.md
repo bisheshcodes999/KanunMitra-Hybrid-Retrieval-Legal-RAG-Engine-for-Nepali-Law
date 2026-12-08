@@ -26,7 +26,8 @@ question ──rag.py────▶ classify_intent() routes chitchat/meta away
                         section [+ optional cross-encoder rerank])
                     ──▶ qwen3 answers from retrieved sections ONLY, with
                         citations, streamed token-by-token
-                    ──▶ Streamlit UI or the FastAPI service shows answer + sources
+                    ──▶ web UI (served by the FastAPI service) shows the answer,
+                        with each citation linked to the provision's full text
 ```
 
 Design decisions worth noting:
@@ -52,8 +53,8 @@ Beyond the original single-shot retrieval pipeline:
 - **Conversational memory** — follow-up questions ("what about for
   foreigners?") are condensed into a standalone query using recent chat
   history (`condense_query()`) before retrieval, so context from earlier
-  turns isn't lost. Both `app.py` and `api.py` pass the running conversation
-  in.
+  turns isn't lost. The web UI sends the running conversation to `api.py`,
+  which passes it in.
 - **Optional reranker** — `USE_RERANKER=1` widens the hybrid-retrieval
   candidate pool and re-scores it with a multilingual cross-encoder
   (`BAAI/bge-reranker-v2-m3` by default) before the final top-k cut. Off by
@@ -61,13 +62,12 @@ Beyond the original single-shot retrieval pipeline:
   Recall@k lift with `python eval.py` before deciding it's worth the extra
   dependency.
 - **Streaming generation** — `rag.answer_stream()` yields the answer token
-  by token instead of blocking on the full completion; the Streamlit UI
-  renders it live via `st.write_stream`, and the API exposes the same thing
-  over `/ask/stream`.
+  by token instead of blocking on the full completion; the API exposes it
+  over `/ask/stream`, and the web UI renders it live.
 - **FastAPI service (`api.py`)** — the RAG core (`rag.py`) is shared between
-  the Streamlit UI and a small API (`/ask`, `/ask/stream`, `/health`), so the
-  pipeline is usable from `curl`, another frontend, or automated tests — not
-  just a browser tab.
+  the web UI and a small API (`/ask`, `/ask/stream`, `/status`, `/health`),
+  so the pipeline is usable from `curl`, another frontend, or automated
+  tests — not just a browser tab.
 - **Hosted fallback for generation** — `LLM_PROVIDER=auto` (default) uses
   local Ollama and only falls back to a hosted OpenAI-compatible endpoint
   (OpenAI, Groq, Together, OpenRouter, ...) if Ollama is unreachable and
@@ -253,9 +253,6 @@ python eval_routing.py          # measure chitchat/meta/legal routing accuracy
 # ask away: the web UI and the API run together
 uvicorn api:app --reload --port 8000
 # then open http://localhost:8000  (API docs at /docs)
-
-# the original Streamlit UI still works too
-streamlit run app.py
 ```
 
 ### Web UI
