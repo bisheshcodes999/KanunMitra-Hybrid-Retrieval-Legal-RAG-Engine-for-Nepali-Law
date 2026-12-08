@@ -16,7 +16,7 @@ if "history" not in st.session_state:
 
 for turn in st.session_state.history:
     with st.chat_message(turn["role"]):
-        st.markdown(turn["content"])
+        (st.error if turn.get("error") else st.markdown)(turn["content"])
         if turn.get("sources"):
             with st.expander("📚 Sources used"):
                 for s in turn["sources"]:
@@ -27,25 +27,35 @@ q = st.chat_input("e.g. How many days of maternity leave am I entitled to? "
                    "(or just say hi!)")
 if q:
     # history passed to the model excludes the question we're about to ask
+    # Failed turns (and the question that triggered them) are left out, so an
+    # error message never gets fed back to the model as conversation context.
+    turns = st.session_state.history
     history_for_model = [
         {"role": t["role"], "content": t["content"]}
-        for t in st.session_state.history
+        for i, t in enumerate(turns)
+        if not t.get("error")
+        and not (i + 1 < len(turns) and turns[i + 1].get("error"))
     ]
     st.session_state.history.append({"role": "user", "content": q})
     with st.chat_message("user"):
         st.markdown(q)
 
     with st.chat_message("assistant"):
-        sources = []
+        sources, failed = [], False
         try:
             with st.spinner("Searching the law…"):
                 sources, gen = rag.answer_stream(q, history=history_for_model)
             answer_text = st.write_stream(gen)
         except Exception as e:
-            answer_text = (f"Error: {e}. Is Ollama running with `bge-m3` and "
-                            "your chat model pulled? (Or configure a hosted "
-                            "fallback — see README.)")
-            st.markdown(answer_text)
+            failed = True
+            answer_text = ("Sorry — I couldn't reach the language model, so I "
+                           "can't answer right now. Make sure Ollama is running "
+                           "with `bge-m3` and your chat model pulled (or "
+                           "configure a hosted fallback — see README), then ask "
+                           "again.")
+            st.error(answer_text)
+            with st.expander("Technical details"):
+                st.code(f"{type(e).__name__}: {e}")
         if sources:
             with st.expander("📚 Sources used"):
                 for s in sources:
@@ -53,7 +63,8 @@ if q:
                                 f"— {s['title']} *(relevance {s['score']})*")
     st.session_state.history.append({"role": "assistant",
                                      "content": answer_text,
-                                     "sources": sources})
+                                     "sources": sources,
+                                     "error": failed})
 
 st.divider()
 st.caption("⚠️ This tool provides legal information extracted from official "

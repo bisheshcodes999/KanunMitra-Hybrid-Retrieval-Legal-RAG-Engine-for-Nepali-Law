@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from pathlib import Path
 import chromadb
@@ -53,6 +54,17 @@ def _get_collection(client):
         return client.get_collection(COLLECTION)
     except Exception:
         return client.get_collection("nepali_law")
+
+
+_col = None
+
+
+def _collection():
+    """Opens the Chroma collection once per process instead of per question."""
+    global _col
+    if _col is None:
+        _col = _get_collection(chromadb.PersistentClient(path=DB_DIR))
+    return _col
 
 
 # Passing the system message to the LLM model in the RAG pipeline
@@ -128,12 +140,23 @@ def _post(path, payload, timeout=300):
 
 # ---------- provider routing (Ollama <-> hosted OpenAI-compatible) ----------
 
+_REACH_TTL = 30.0          # seconds to trust the last reachability check
+_reach_cache = {"at": 0.0, "ok": False}
+
+
 def _ollama_reachable() -> bool:
+    """Cached for _REACH_TTL seconds — one question makes several LLM calls,
+    and probing Ollama (up to 3s when it's down) before each one adds up."""
+    now = time.monotonic()
+    if now - _reach_cache["at"] < _REACH_TTL:
+        return _reach_cache["ok"]
     try:
         urllib.request.urlopen(f"{OLLAMA_URL}/api/tags", timeout=3)
-        return True
+        ok = True
     except Exception:
-        return False
+        ok = False
+    _reach_cache.update(at=now, ok=ok)
+    return ok
 
 
 def _use_hosted() -> bool:
@@ -227,11 +250,17 @@ def _stream_chat(messages: list[dict], options: dict | None = None):
     """Streaming chat completion (generator of text deltas), routed to
     hosted or local Ollama."""
     if _use_hosted():
+        started = False
         try:
-            yield from _hosted_chat_stream(messages, options)
+            for delta in _hosted_chat_stream(messages, options):
+                started = True
+                yield delta
             return
         except Exception:
-            pass  # fall through and try local as a last resort
+            # Only fall back if nothing reached the user yet — restarting on
+            # Ollama after a partial hosted answer would print it twice.
+            if started:
+                raise
     yield from _ollama_chat_stream(messages, options)
 
 
@@ -416,8 +445,7 @@ def rerank(query: str, candidates: list[dict], k: int) -> list[dict]:
 def retrieve(query: str, k: int = 5) -> list[dict]:
     """Hybrid retrieval: vector search widened, re-scored with keyword overlap,
     optionally reranked with a cross-encoder before the final top-k cut."""
-    client = chromadb.PersistentClient(path=DB_DIR)
-    col = _get_collection(client)
+    col = _collection()
 
     q_en = translate_if_nepali(query)
     queries = [q_en]
@@ -445,11 +473,14 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
     # Dedupe by section/article number; widen the pool first if a reranker
     # will make the final cut so it has real candidates to discriminate between.
     pool_size = k * 3 if os.environ.get("USE_RERANKER") == "1" else k
+    # Key on (act, number): Labour Act Section 16 and Constitution Article 16
+    # are different provisions and must not knock each other out. For a long
+    # section split into parts, the best-scoring part is kept (list is sorted).
     seen, out = set(), []
     for s in scored:
-        sec = get_sec_num(s["meta"])
-        if sec not in seen:
-            seen.add(sec)
+        key = (s["meta"].get("act", ""), get_sec_num(s["meta"]))
+        if key not in seen:
+            seen.add(key)
             out.append(s)
         if len(out) == pool_size:
             break
