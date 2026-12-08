@@ -1,0 +1,215 @@
+{
+  "org": {
+    "id": "pandey",
+    "name": "Pandey Innovations Pvt Ltd",
+    "short_name": "Pandey Innovations",
+    "document": "Employee Handbook",
+    "act": "Pandey Innovations Employee Handbook",
+    "version": "3.1",
+    "effective": "2026-01-01",
+    "office": "Head office, Baluwatar, Kathmandu",
+    "owner": "People & Culture team",
+    "sample": true,
+    "note": "Pandey Innovations Pvt Ltd is a fictional company. This handbook is sample data for demonstrating KanunMitra."
+  },
+  "chapters": [
+    {
+      "num": "1",
+      "title": "Employment",
+      "policies": [
+        {
+          "id": "1.1",
+          "title": "Scope of this handbook",
+          "body": "This handbook applies to every regular, contract and probationary employee of Pandey Innovations Pvt Ltd, at the head office and at any project site.\n\nWhere this handbook gives an employee less than the Labour Act, 2017 or any other law of Nepal, the law applies instead. Where this handbook gives more, the handbook applies."
+        },
+        {
+          "id": "1.2",
+          "title": "Probation",
+          "body": "A new employee serves a probation period of three months from the date of joining. The reporting manager reviews performance at the end of the second month.\n\nProbation may be extended once, by up to three more months, with written reasons given to the employee. Probation can never exceed six months in total.\n\nDuring probation either side may end employment with seven days' written notice."
+        },
+        {
+          "id": "1.3",
+          "title": "Appointment letter and records",
+          "body": "Every employee receives a written appointment letter stating the job title, grade, salary, place of work and reporting manager before the first working day.\n\nEmployees must tell the People & Culture team within fifteen days of any change to their address, phone number, bank account, marital status or dependants."
+        },
+        {
+          "id": "1.4",
+          "title": "Resignation and notice period",
+          "body": "An employee who wants to resign must give one month's written notice by email to the reporting manager and the People & Culture team. Employees in grade M3 and above must give two months' notice.\n\nThe company may accept a shorter notice period, or pay salary in place of notice, at its discretion.\n\nUnused home leave is paid out in the final settlement. Final settlement, including gratuity and provident fund details, is completed within thirty days of the last working day once company assets are returned."
+        }
+      ]
+    },
+    {
+      "num": "2",
+      "title": "Working hours and attendance",
+      "policies": [
+        {
+          "id": "2.1",
+          "title": "Office hours",
+          "body": "The working week is Sunday to Friday. Office hours are 9:30 a.m. to 5:30 p.m., with a thirty-minute lunch break between 1:00 p.m. and 2:00 p.m. Saturday and public holidays declared by the Government of Nepal are days off.\n\nFrom mid-November to mid-February (winter hours) the office closes at 5:00 p.m."
+        },
+        {
+          "id": "2.2",
+          "title": "Attendance and late arrival",
+          "body": "Employees record attendance on the biometric device at the office entrance or, on work-from-home days, in the HR portal by 10:00 a.m.\n\nArriving after 10:00 a.m. three times in one month without approval counts as half a day of home leave. Missing attendance must be regularised in the HR portal within three working days."
+        },
+        {
+          "id": "2.3",
+          "title": "Overtime",
+          "body": "Overtime must be approved in writing by the reporting manager before it is worked. Approved overtime is paid at one and a half times the normal hourly wage.\n\nNo employee may work more than four hours of overtime in a day or twenty-four hours in a week. Employees in grade M2 and above receive time off in lieu instead of overtime pay."
+        },
+        {
+          "id": "2.4",
+          "title": "Work from home",
+          "body": "After completing probation, an employee may work from home up to two days a week, agreed with the reporting manager at least one day in advance. Tuesday is an in-office day for every team.\n\nOn a work-from-home day the employee must be reachable on the company chat between 10:00 a.m. and 5:00 p.m. and must use the company VPN.\n\nWorking from outside Nepal requires written approval from a director."
+        }
+      ]
+    },
+    {
+      "num": "3",
+      "title": "Leave",
+      "policies": [
+        {
+          "id": "3.1",
+          "title": "Home leave",
+          "body": "Employees earn one day of paid home leave for every twenty days worked, which comes to about eighteen days a year.\n\nHome leave of three or more days must be requested in the HR portal at least seven days ahead. Up to forty-five days of unused home leave can be carried forward; anything above that is paid out at the end of the financial year."
+        },
+        {
+          "id": "3.2",
+          "title": "Sick leave",
+          "body": "Employees receive twelve days of paid sick leave each year. Sick leave of more than three days in a row needs a doctor's certificate.\n\nUnused sick leave can be carried forward up to forty-five days. Sick leave should be reported to the reporting manager before 10:00 a.m. on the first day of absence."
+        },
+        {
+          "id": "3.3",
+          "title": "Maternity and paternity leave",
+          "body": "A female employee receives ninety-eight days of maternity leave, sixty of them fully paid as required by law. Pandey Innovations pays the remaining thirty-eight days at full salary as well.\n\nA male employee whose spouse gives birth receives twenty days of paid paternity leave, to be taken within three months of the birth.\n\nAfter returning from maternity leave, an employee may work from home three days a week for the next three months."
+        },
+        {
+          "id": "3.4",
+          "title": "Festival and mourning leave",
+          "body": "In addition to public holidays, every employee receives three days of paid festival leave each year, to be used for Dashain, Tihar, Chhath, Lhosar, Eid, Christmas or another festival of the employee's choice.\n\nEmployees receive thirteen days of paid mourning leave on the death of a parent, spouse or child, and three days for a grandparent or sibling."
+        },
+        {
+          "id": "3.5",
+          "title": "Unpaid leave",
+          "body": "After one year of service an employee may request up to sixty days of unpaid leave for study, family care or personal reasons. Unpaid leave needs approval from the reporting manager and the head of People & Culture."
+        }
+      ]
+    },
+    {
+      "num": "4",
+      "title": "Pay and benefits",
+      "policies": [
+        {
+          "id": "4.1",
+          "title": "Salary payment",
+          "body": "Salary is paid by bank transfer on the last working day of each Nepali month. Payslips are published in the HR portal on the same day.\n\nIncome tax and the employee's social security contribution are deducted at source as required by law."
+        },
+        {
+          "id": "4.2",
+          "title": "Festival allowance",
+          "body": "Every employee receives a festival allowance equal to one month's basic salary, paid before Dashain or before the festival the employee chooses under Policy 3.4. Employees who joined less than a year earlier receive a share in proportion to the months worked."
+        },
+        {
+          "id": "4.3",
+          "title": "Social security and provident fund",
+          "body": "Every employee is enrolled in the Social Security Fund from the first day of employment. The company contributes 20 percent of basic salary and the employee contributes 11 percent, as required by law; this covers provident fund and gratuity.\n\nEmployees can check their contribution record on the Social Security Fund portal using the SSF ID shown on their payslip."
+        },
+        {
+          "id": "4.4",
+          "title": "Health insurance",
+          "body": "The company provides group medical insurance of NPR 300,000 a year for each employee, their spouse and up to two children, and accident insurance of NPR 1,500,000 for each employee.\n\nClaims are submitted through the People & Culture team within thirty days of treatment."
+        },
+        {
+          "id": "4.5",
+          "title": "Learning allowance",
+          "body": "After probation, each employee may claim up to NPR 40,000 a year for courses, certifications, books or conferences related to their work, with approval from the reporting manager.\n\nAn employee who leaves within six months of a claim above NPR 20,000 repays half of that claim."
+        }
+      ]
+    },
+    {
+      "num": "5",
+      "title": "Travel and expenses",
+      "policies": [
+        {
+          "id": "5.1",
+          "title": "Business travel",
+          "body": "Business travel must be approved by the reporting manager in the HR portal before booking. Travel within the Kathmandu Valley is reimbursed at actual cost for taxi or ride-hailing, or NPR 12 per kilometre for a personal motorbike.\n\nFor travel outside the Valley, the company books transport and hotels. Employees receive a daily allowance of NPR 2,500 for meals and incidentals."
+        },
+        {
+          "id": "5.2",
+          "title": "Expense claims",
+          "body": "Expense claims are submitted in the HR portal with a VAT bill or receipt within thirty days of spending. Claims above NPR 10,000 need a director's approval.\n\nApproved claims are paid with the next salary. Claims submitted after sixty days are not reimbursed."
+        },
+        {
+          "id": "5.3",
+          "title": "Client entertainment",
+          "body": "Client meals are reimbursed up to NPR 3,000 per person, with the names of the guests written on the claim. Alcohol is not reimbursed."
+        }
+      ]
+    },
+    {
+      "num": "6",
+      "title": "Conduct",
+      "policies": [
+        {
+          "id": "6.1",
+          "title": "Code of conduct",
+          "body": "Employees treat colleagues, clients and partners with respect, act honestly, and avoid any conflict between their personal interests and the company's.\n\nAn employee who wants to take paid outside work, or hold a stake in a client, competitor or supplier, must declare it to People & Culture in writing first."
+        },
+        {
+          "id": "6.2",
+          "title": "Anti-harassment",
+          "body": "Sexual harassment, bullying, and discrimination on the basis of caste, ethnicity, gender, religion, disability, region or sexual orientation are not tolerated.\n\nComplaints can be made to the Internal Complaints Committee in writing or in person. The Committee starts an inquiry within seven days and keeps the complainant's identity confidential. No one may be penalised for making a complaint in good faith."
+        },
+        {
+          "id": "6.3",
+          "title": "Dress code",
+          "body": "Dress is smart casual from Sunday to Thursday and casual on Friday. Employees meeting clients dress in business formals. National dress is always welcome."
+        },
+        {
+          "id": "6.4",
+          "title": "Gifts",
+          "body": "Employees may accept gifts from clients or suppliers worth up to NPR 5,000. Anything worth more must be reported to People & Culture and is shared with the team or returned."
+        },
+        {
+          "id": "6.5",
+          "title": "Disciplinary process",
+          "body": "Minor misconduct leads first to a verbal warning, then to a written warning. Serious misconduct, such as theft, fraud, harassment, working while intoxicated or leaking confidential information, can lead to suspension or dismissal.\n\nBefore any written warning, suspension or dismissal, the employee receives the allegation in writing and at least seven days to respond, and may bring a colleague to the hearing."
+        }
+      ]
+    },
+    {
+      "num": "7",
+      "title": "IT, data and security",
+      "policies": [
+        {
+          "id": "7.1",
+          "title": "Company devices",
+          "body": "Laptops and phones issued by the company remain company property. They must be locked when unattended, kept encrypted, and returned on the last working day.\n\nLoss or theft of a device must be reported to the IT helpdesk within two hours."
+        },
+        {
+          "id": "7.2",
+          "title": "Passwords and access",
+          "body": "Two-factor authentication is mandatory on email, the HR portal and source code accounts. Passwords must not be shared with anyone, including colleagues and the IT team.\n\nAccess to client systems is granted only for the length of the project and removed within one working day of an employee leaving the project."
+        },
+        {
+          "id": "7.3",
+          "title": "Confidential information",
+          "body": "Client data, source code, pricing and unreleased product plans are confidential. They must not be copied to personal devices or personal cloud storage, or pasted into public AI tools.\n\nThe duty of confidentiality continues for two years after employment ends."
+        }
+      ]
+    },
+    {
+      "num": "8",
+      "title": "Grievances",
+      "policies": [
+        {
+          "id": "8.1",
+          "title": "Raising a grievance",
+          "body": "An employee with a complaint about work, pay or treatment first raises it with the reporting manager. If it is not resolved within seven days, the employee may raise it in writing with the head of People & Culture, who replies within fifteen days.\n\nIf the employee is still not satisfied, they may take the matter to the Labour Office or another authority under the law. Using the internal process first is encouraged but never required."
+        }
+      ]
+    }
+  ]
+}

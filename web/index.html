@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KanunMitra — Ask Nepali law</title>
-  <meta name="description" content="Answers about Nepali labour and constitutional law, cited to the exact section or article.">
+  <title>KanunMitra — Your office rules and Nepali law</title>
+  <meta name="description" content="Read your organisation's employee handbook and ask about it alongside Nepali labour and constitutional law, cited to the exact policy, section or article.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23B01E3B'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='serif'%3E%C2%A7%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,7 +16,14 @@
       <span class="brand-np" lang="ne">कानुनमित्र</span>
       <span class="brand-en">KanunMitra</span>
     </div>
-    <p class="coverage" id="coverage" data-i18n="coverage">Answers from the Labour Act, 2017 and the Constitution of Nepal</p>
+    <div class="org" id="org">
+      <span class="org-name" id="org-name">Pandey Innovations Pvt Ltd</span>
+      <span class="coverage" data-i18n="coverage">Employee handbook, Labour Act 2017 and the Constitution</span>
+    </div>
+    <nav class="views" aria-label="Sections">
+      <button type="button" data-view="ask" aria-current="page" data-i18n="viewAsk">Ask</button>
+      <button type="button" data-view="handbook" data-i18n="viewHandbook">Handbook</button>
+    </nav>
     <div class="masthead-tools">
       <span class="status" id="status" role="status"><span class="dot"></span><span class="status-text" data-i18n="checking">Checking model</span></span>
       <div class="lang-switch" role="group" aria-label="Interface language">
@@ -27,7 +34,7 @@
     </div>
   </header>
 
-  <main class="layout">
+  <main class="layout" id="ask-view">
     <section class="conversation" aria-label="Conversation">
       <div class="thread" id="thread" aria-live="polite">
         <div class="welcome" id="welcome">
@@ -37,6 +44,12 @@
         </div>
       </div>
 
+      <fieldset class="scope" id="scope">
+        <legend data-i18n="scopeLabel">Search in</legend>
+        <label><input type="radio" name="scope" value="all" checked><span data-i18n="scopeAll">Handbook and law</span></label>
+        <label><input type="radio" name="scope" value="handbook"><span data-i18n="scopeHandbook">Handbook only</span></label>
+        <label><input type="radio" name="scope" value="law"><span data-i18n="scopeLaw">Law only</span></label>
+      </fieldset>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="question" data-i18n="askLabel">Your question</label>
         <textarea id="question" rows="1" maxlength="1000" required
@@ -44,7 +57,7 @@
           placeholder="e.g. How many days of sick leave do I get in a year?"></textarea>
         <button type="submit" class="ask" id="ask" data-i18n="ask">Ask</button>
       </form>
-      <p class="fine-print" data-i18n="disclaimer">This is legal information from the official text of the law, not legal advice. For your own case, speak to a lawyer or your District Labour Office.</p>
+      <p class="fine-print" data-i18n="disclaimer">Answers come from your organisation's handbook and the official text of the law. This is information, not legal advice: for your own case, speak to People &amp; Culture, a lawyer or your District Labour Office.</p>
     </section>
 
     <aside class="margin" id="margin" aria-labelledby="margin-title">
@@ -56,6 +69,22 @@
         <p class="margin-empty" data-i18n="marginEmpty">The sections and articles an answer relies on will appear here, in full, so you can check them.</p>
       </div>
     </aside>
+  </main>
+
+  <main class="handbook" id="handbook" hidden>
+    <nav class="toc" aria-labelledby="toc-title">
+      <h2 id="toc-title" data-i18n="contents">Contents</h2>
+      <ol id="toc"></ol>
+    </nav>
+    <div class="handbook-body" id="handbook-body">
+      <header class="handbook-head" id="handbook-head"></header>
+      <div class="handbook-find">
+        <label for="find" data-i18n="findLabel">Find a policy</label>
+        <input type="search" id="find" autocomplete="off" data-i18n-placeholder="findPlaceholder" placeholder="e.g. leave, notice, laptop">
+      </div>
+      <div id="chapters"></div>
+      <p class="handbook-none" id="handbook-none" hidden data-i18n="findNone">No policy matches that. Try a shorter word, or ask the question instead.</p>
+    </div>
   </main>
 
   <script src="app.js"></script>

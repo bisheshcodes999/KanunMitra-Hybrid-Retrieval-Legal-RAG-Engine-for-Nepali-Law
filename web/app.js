@@ -1,4 +1,4 @@
-/* KanunMitra web UI: talks to api.py's /status and /ask/stream.
+/* KanunMitra web UI: talks to api.py's /status, /handbook and /ask/stream.
    No build step, no dependencies, nothing loaded from the internet. */
 "use strict";
 
@@ -6,23 +6,37 @@
 
 const STRINGS = {
   en: {
-    coverage: "Answers from the Labour Act, 2017 and the Constitution of Nepal",
+    coverage: "Employee handbook, Labour Act 2017 and the Constitution",
+    viewAsk: "Ask",
+    viewHandbook: "Handbook",
+    scopeLabel: "Search in",
+    scopeAll: "Handbook and law",
+    scopeHandbook: "Handbook only",
+    scopeLaw: "Law only",
+    contents: "Contents",
+    findLabel: "Find a policy",
+    findPlaceholder: "e.g. leave, notice, laptop",
+    findNone: "No policy matches that. Try a shorter word, or ask the question instead.",
+    handbookMeta: (o) => `Version ${o.version}, in effect from ${new Date(o.effective).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Maintained by the ${o.owner}.`,
+    askAbout: "Ask about this policy",
+    askAboutPrefix: (id, title) => `Policy ${id} (${title}): `,
+    openInHandbook: "Open in the handbook",
     checking: "Checking model",
     ready: "Model ready",
     down: "Model offline",
     newChat: "New conversation",
-    welcomeTitle: "Ask what the law says about your situation.",
-    welcomeLead: "Every answer quotes the section or article it comes from, so you can read the law yourself. Ask in English or Nepali.",
+    welcomeTitle: "Ask about your office rules and your rights at work.",
+    welcomeLead: "Answers quote the handbook policy and the section of law they come from, so you can check both yourself. Ask in English or Nepali.",
     askLabel: "Your question",
     placeholder: "e.g. How many days of sick leave do I get in a year?",
     ask: "Ask",
     stop: "Stop",
-    disclaimer: "This is legal information from the official text of the law, not legal advice. For your own case, speak to a lawyer or your District Labour Office.",
+    disclaimer: "Answers come from your organisation's handbook and the official text of the law. This is information, not legal advice: for your own case, speak to People & Culture, a lawyer or your District Labour Office.",
     provisions: "Provisions",
     close: "Close",
-    marginEmpty: "The sections and articles an answer relies on will appear here, in full, so you can check them.",
+    marginEmpty: "The policies, sections and articles an answer relies on will appear here, in full, so you can check them.",
     marginFor: "For: ",
-    searching: "Searching the law…",
+    searching: "Searching the handbook and the law…",
     cited: "Cited in the answer",
     alsoSearched: "Also searched, not cited",
     retrieved: "Found for this question",
@@ -36,10 +50,14 @@ const STRINGS = {
     errStopped: "Stopped.",
     details: "Technical details",
     starterGroups: [
+      { act: "Pandey Innovations handbook", items: [
+        "How many days a week can I work from home?",
+        "What notice do I have to give if I resign?",
+        "How do I claim travel expenses, and by when?",
+        "Does the company's maternity leave match what the law requires?",
+      ]},
       { act: "Labour Act, 2017", items: [
-        "How many days of maternity leave do I get?",
         "How much sick leave am I entitled to each year?",
-        "Is my employer required to pay a festival allowance?",
         "How is gratuity calculated and paid?",
       ]},
       { act: "Constitution of Nepal", items: [
@@ -49,23 +67,37 @@ const STRINGS = {
     ],
   },
   ne: {
-    coverage: "श्रम ऐन, २०७४ र नेपालको संविधानबाट उत्तर",
+    coverage: "कर्मचारी पुस्तिका, श्रम ऐन २०७४ र संविधान",
+    viewAsk: "सोध्नुहोस्",
+    viewHandbook: "पुस्तिका",
+    scopeLabel: "कहाँ खोज्ने",
+    scopeAll: "पुस्तिका र कानुन",
+    scopeHandbook: "पुस्तिका मात्र",
+    scopeLaw: "कानुन मात्र",
+    contents: "विषयसूची",
+    findLabel: "नीति खोज्नुहोस्",
+    findPlaceholder: "जस्तै: बिदा, सूचना, ल्यापटप",
+    findNone: "यससँग मिल्ने नीति भेटिएन। छोटो शब्द प्रयोग गर्नुहोस्, वा प्रश्न सोध्नुहोस्।",
+    handbookMeta: (o) => `संस्करण ${o.version}, ${o.effective} देखि लागू। ${o.owner} ले व्यवस्थापन गर्छ।`,
+    askAbout: "यो नीतिबारे सोध्नुहोस्",
+    askAboutPrefix: (id, title) => `नीति ${id} (${title}): `,
+    openInHandbook: "पुस्तिकामा खोल्नुहोस्",
     checking: "मोडेल जाँच गर्दै",
     ready: "मोडेल तयार",
     down: "मोडेल बन्द",
     newChat: "नयाँ कुराकानी",
-    welcomeTitle: "तपाईंको अवस्थाबारे कानुन के भन्छ, सोध्नुहोस्।",
-    welcomeLead: "हरेक उत्तरले आफू आधारित दफा वा धारा उल्लेख गर्छ, ताकि तपाईं आफैं कानुन पढ्न सक्नुहुन्छ। नेपाली वा अंग्रेजीमा सोध्नुहोस्।",
+    welcomeTitle: "कार्यालयका नियम र कामसम्बन्धी आफ्ना हकबारे सोध्नुहोस्।",
+    welcomeLead: "हरेक उत्तरले आफू आधारित पुस्तिकाको नीति र कानुनको दफा उल्लेख गर्छ, ताकि तपाईं दुवै आफैं जाँच्न सक्नुहुन्छ। नेपाली वा अंग्रेजीमा सोध्नुहोस्।",
     askLabel: "तपाईंको प्रश्न",
     placeholder: "जस्तै: मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?",
     ask: "सोध्नुहोस्",
     stop: "रोक्नुहोस्",
-    disclaimer: "यो कानुनको आधिकारिक पाठमा आधारित कानुनी जानकारी हो, कानुनी सल्लाह होइन। आफ्नो मुद्दाका लागि वकिल वा जिल्ला श्रम कार्यालयसँग सम्पर्क गर्नुहोस्।",
+    disclaimer: "उत्तरहरू संस्थाको कर्मचारी पुस्तिका र कानुनको आधिकारिक पाठमा आधारित छन्। यो जानकारी हो, कानुनी सल्लाह होइन। आफ्नो मुद्दाका लागि People & Culture टोली, वकिल वा जिल्ला श्रम कार्यालयसँग सम्पर्क गर्नुहोस्।",
     provisions: "प्रावधानहरू",
     close: "बन्द गर्नुहोस्",
-    marginEmpty: "उत्तरले आधार लिएका दफा र धाराहरू यहाँ पूरा देखिनेछन्, ताकि तपाईं जाँच गर्न सक्नुहुन्छ।",
+    marginEmpty: "उत्तरले आधार लिएका नीति, दफा र धाराहरू यहाँ पूरा देखिनेछन्, ताकि तपाईं जाँच गर्न सक्नुहुन्छ।",
     marginFor: "प्रश्न: ",
-    searching: "कानुन खोज्दै…",
+    searching: "पुस्तिका र कानुन खोज्दै…",
     cited: "उत्तरमा उल्लेख गरिएका",
     alsoSearched: "खोजिएका तर उल्लेख नगरिएका",
     retrieved: "यस प्रश्नका लागि भेटिएका",
@@ -79,10 +111,14 @@ const STRINGS = {
     errStopped: "रोकियो।",
     details: "प्राविधिक विवरण",
     starterGroups: [
+      { act: "Pandey Innovations पुस्तिका", items: [
+        "हप्तामा कति दिन घरबाट काम गर्न पाइन्छ?",
+        "राजीनामा दिँदा कति अगाडि सूचना दिनुपर्छ?",
+        "यात्रा खर्च कसरी र कहिलेसम्म दाबी गर्ने?",
+        "कम्पनीको प्रसूति बिदा कानुनअनुसार छ?",
+      ]},
       { act: "श्रम ऐन, २०७४", items: [
-        "मलाई कति दिन प्रसूति बिदा पाइन्छ?",
         "मलाई वर्षमा कति दिन बिरामी बिदा पाइन्छ?",
-        "रोजगारदाताले चाडपर्व खर्च दिनैपर्छ?",
         "उपदान कसरी हिसाब गरिन्छ र दिइन्छ?",
       ]},
       { act: "नेपालको संविधान", items: [
@@ -119,14 +155,17 @@ const DEVA_DIGITS = "०१२३४५६७८९";
 const toAscii = (s) => s.replace(/[०-९]/g, (d) => String(DEVA_DIGITS.indexOf(d)));
 
 const isConstitution = (act) => /constitution|संविधान/i.test(act || "");
+const isPolicy = (src) => src.content_type === "policy";
 
 // Matches "Section 45", "Section 45(1)", "Article 16(2)", "दफा ४५", "धारा १६",
-// and "Table (page 12)" — the citation forms rag.py's prompt asks for.
-const CITE_RE = /(Section|Article|दफा|धारा)\s*([0-9०-९]+)((?:\s?\([0-9०-९a-z]+\))*)|Table \(page ([0-9]+)\)/g;
+// "Policy 3.2", "नीति ३.२" and "Table (page 12)" — the citation forms
+// rag.py's prompt asks for.
+const CITE_RE = /(Section|Article|दफा|धारा)\s*([0-9०-९]+)((?:\s?\([0-9०-९a-z]+\))*)|(Policy|नीति)\s*([0-9०-९]+[.][0-9०-९]+)|Table \(page ([0-9]+)\)/g;
 
 function parseCite(match) {
-  const [, word, num, sub, tablePage] = match;
+  const [, word, num, sub, , policyNum, tablePage] = match;
   if (tablePage) return { kind: "table", num: tablePage };
+  if (policyNum) return { kind: "policy", num: toAscii(policyNum) };
   const kind = /Article|धारा/.test(word) ? "article" : "section";
   return { kind, num: toAscii(num), sub };
 }
@@ -136,11 +175,14 @@ function findSource(cite, sources) {
     return sources.findIndex((s) => s.content_type === "table"
       && new RegExp(`page ${cite.num}\\b`).test(s.label));
   }
+  if (cite.kind === "policy") {
+    return sources.findIndex((s) => isPolicy(s) && String(s.section) === cite.num);
+  }
   const exact = sources.findIndex((s) => String(s.section) === cite.num
-    && s.content_type !== "table"
+    && s.content_type !== "table" && !isPolicy(s)
     && (cite.kind === "article") === isConstitution(s.act));
   if (exact !== -1) return exact;
-  const loose = sources.filter((s) => String(s.section) === cite.num);
+  const loose = sources.filter((s) => String(s.section) === cite.num && !isPolicy(s));
   return loose.length === 1 ? sources.indexOf(loose[0]) : -1;
 }
 
@@ -155,7 +197,7 @@ function renderAnswer(text, sources, turnIndex) {
       if (idx === -1) {
         return `<button type="button" class="cite unverified" title="${escapeHtml(t("unverified"))}">${m[0]}</button>`;
       }
-      return `<button type="button" class="cite" data-turn="${turnIndex}" data-src="${idx}" aria-controls="margin">${m[0]}</button>`;
+      return `<button type="button" class="cite${cite.kind === "policy" ? " policy" : ""}" data-turn="${turnIndex}" data-src="${idx}" aria-controls="margin">${m[0]}</button>`;
     });
 
   return text.trim().split(/\n\s*\n/).map((block) => {
@@ -183,6 +225,7 @@ function citedIndexes(text, sources) {
 // paragraph per subsection, proviso and explanation.
 function renderProvisionText(src) {
   if (src.content_type === "table") return renderTable(src.text);
+  if (isPolicy(src)) return renderPolicyBody(src.text.replace(/^[^:\n]{2,120}:\s*/, ""));
   const body = (src.text || "")
     .replace(/^\s*\d+\.\s+[^:\n]{2,120}:\s*/, "")   // the heading is shown above
     .replace(/\s*\n\s*/g, " ")
@@ -195,6 +238,12 @@ function renderProvisionText(src) {
     .split(/(?<=[.:;])\s(?=\(\d+\)\s)|\s(?=Provided that)|\s(?=Explanation:)/)
     .map((p) => `<p${/^(Provided that|Explanation:)/.test(p) ? ' class="proviso"' : ""}>${escapeHtml(p)}</p>`)
     .join("");
+}
+
+// Handbook policies are written with real paragraph breaks.
+function renderPolicyBody(body) {
+  return (body || "").trim().split(/\n\s*\n/)
+    .map((p) => `<p>${escapeHtml(p.trim())}</p>`).join("");
 }
 
 function renderTable(md) {
@@ -214,6 +263,7 @@ function provisionNumber(src) {
 
 function provisionKind(src) {
   if (src.content_type === "table") return src.act;
+  if (isPolicy(src)) return `${src.act}, Policy ${src.section}`;
   return `${src.act}, ${isConstitution(src.act) ? "Article" : "Section"} ${src.section}`;
 }
 
@@ -236,9 +286,10 @@ function renderMargin(turnIndex) {
       <div class="provision-num" aria-hidden="true">${provisionNumber(src)}</div>
       <div>
         <h3 class="provision-title">${escapeHtml(src.title || src.label)}</h3>
-        <p class="provision-act">${escapeHtml(provisionKind(src))}</p>`;
+        <p class="provision-act">${escapeHtml(provisionKind(src))}${isPolicy(src)
+          ? ` <button type="button" class="link" data-open-policy="${escapeHtml(src.section)}">${escapeHtml(t("openInHandbook"))}</button>` : ""}</p>`;
     const text = `<div class="provision-text">${renderProvisionText(src)}</div>`;
-    const cls = `provision${src.content_type === "table" ? " table-provision" : ""}${cited ? "" : " uncited"}`;
+    const cls = `provision${src.content_type === "table" ? " table-provision" : ""}${isPolicy(src) ? " policy-provision" : ""}${cited ? "" : " uncited"}`;
     return cited
       ? `<article class="${cls}" id="${id}">${head}${text}</div></article>`
       : `<article class="${cls}" id="${id}">${head}<details><summary>${escapeHtml(t("readText"))}</summary>${text}</details></div></article>`;
@@ -345,7 +396,7 @@ async function ask(question) {
     const res = await fetch("/ask/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, history }),
+      body: JSON.stringify({ question, history, scope: currentScope() }),
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -395,6 +446,10 @@ async function ask(question) {
   }
 }
 
+function currentScope() {
+  return document.querySelector('input[name="scope"]:checked')?.value || "all";
+}
+
 function setBusy(busy) {
   askBtn.textContent = busy ? t("stop") : t("ask");
   askBtn.classList.toggle("stop", busy);
@@ -433,6 +488,7 @@ function applyLanguage() {
   setBusy(Boolean(controller));
   turns.forEach((_, i) => renderTurn(i));
   if (activeTurn !== -1) renderMargin(activeTurn);
+  if (handbook) renderHandbookHead();
 }
 
 // ---------- model status ----------
@@ -453,10 +509,97 @@ async function checkStatus() {
     const res = await fetch("/status");
     const data = await res.json();
     modelReady = Boolean(data.model_ready);
+    if (data.org) $("#org-name").textContent = data.org.name;
   } catch {
     modelReady = false;
   }
   updateStatusText();
+}
+
+// ---------- the handbook ----------
+
+let handbook = null;       // /handbook response, loaded on first visit
+let handbookLoad = null;   // the one in-flight load, shared by every caller
+
+function loadHandbook() {
+  handbookLoad ??= fetch("/handbook")
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then((data) => { handbook = data; renderHandbook(); return data; })
+    .catch((err) => { handbookLoad = null; throw err; });
+  return handbookLoad;
+}
+
+function renderHandbookHead() {
+  const o = handbook.org;
+  $("#handbook-head").innerHTML = `
+    <h1>${escapeHtml(o.document)}</h1>
+    <p class="handbook-org">${escapeHtml(o.name)}, ${escapeHtml(o.office)}</p>
+    <p class="handbook-meta">${escapeHtml(t("handbookMeta")(o))}</p>
+    ${o.sample ? `<p class="handbook-sample">${escapeHtml(o.note)}</p>` : ""}`;
+}
+
+function renderHandbook() {
+  renderHandbookHead();
+  $("#toc").innerHTML = handbook.chapters.map((c) => `
+    <li><a href="#chapter-${c.num}"><span class="toc-num">${c.num}</span>${escapeHtml(c.title)}</a></li>`).join("");
+  $("#chapters").innerHTML = handbook.chapters.map((c) => `
+    <section class="chapter" id="chapter-${c.num}" aria-labelledby="chapter-${c.num}-title">
+      <h2 id="chapter-${c.num}-title"><span class="chapter-num">${c.num}</span>${escapeHtml(c.title)}</h2>
+      ${c.policies.map((p) => `
+        <article class="provision policy-provision" id="policy-${p.id}" data-find="${escapeHtml(`${p.id} ${p.title} ${p.body}`.toLowerCase())}">
+          <div class="provision-num" aria-hidden="true">${p.id}</div>
+          <div>
+            <h3 class="provision-title"><span class="visually-hidden">Policy ${p.id}: </span>${escapeHtml(p.title)}</h3>
+            <div class="provision-text">${renderPolicyBody(p.body)}</div>
+            <button type="button" class="ghost ask-about" data-ask-policy="${p.id}" data-title="${escapeHtml(p.title)}">${escapeHtml(t("askAbout"))}</button>
+          </div>
+        </article>`).join("")}
+    </section>`).join("");
+}
+
+function filterHandbook(term) {
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  document.querySelectorAll("#chapters .chapter").forEach((ch) => {
+    let inChapter = 0;
+    ch.querySelectorAll(".provision").forEach((p) => {
+      const hit = words.every((w) => p.dataset.find.includes(w));
+      p.hidden = !hit;
+      if (hit) inChapter++;
+    });
+    ch.hidden = inChapter === 0;
+    shown += inChapter;
+  });
+  $("#handbook-none").hidden = shown > 0;
+}
+
+function showView(view) {
+  const isHandbook = view === "handbook";
+  $("#ask-view").hidden = isHandbook;
+  $("#handbook").hidden = !isHandbook;
+  document.querySelectorAll(".views button").forEach((b) => {
+    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  if (isHandbook) loadHandbook().catch(() => {
+    $("#chapters").innerHTML = `<p class="error">The handbook could not be loaded. Check that the KanunMitra server is running, then reload the page.</p>`;
+  });
+}
+
+async function openPolicy(id) {
+  showView("handbook");
+  await loadHandbook();
+  $("#find").value = "";
+  filterHandbook("");
+  const el = document.getElementById(`policy-${id}`);
+  if (!el) return;
+  // instant: a smooth scroll across the whole handbook is slow to arrive
+  el.scrollIntoView({ block: "start", behavior: "instant" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1400);
 }
 
 // ---------- events ----------
@@ -505,6 +648,22 @@ document.addEventListener("click", async (e) => {
     return;
   }
 
+  const viewBtn = e.target.closest("[data-view]");
+  if (viewBtn) { showView(viewBtn.dataset.view); return; }
+
+  const openBtn = e.target.closest("[data-open-policy]");
+  if (openBtn) { margin.classList.remove("open"); openPolicy(openBtn.dataset.openPolicy); return; }
+
+  const askPolicy = e.target.closest("[data-ask-policy]");
+  if (askPolicy) {
+    showView("ask");
+    input.value = t("askAboutPrefix")(askPolicy.dataset.askPolicy, askPolicy.dataset.title);
+    autosize();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    return;
+  }
+
   const langBtn = e.target.closest(".lang-switch button");
   if (langBtn) {
     lang = langBtn.dataset.lang;
@@ -533,6 +692,9 @@ $("#new-chat").addEventListener("click", () => {
   input.focus();
 });
 
+$("#find").addEventListener("input", (e) => filterHandbook(e.target.value));
+
 applyLanguage();
+if (location.hash === "#handbook") showView("handbook");
 checkStatus();
 setInterval(checkStatus, 30000);

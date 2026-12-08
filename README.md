@@ -245,7 +245,8 @@ ollama pull bge-m3          # multilingual embeddings (handles Devanagari native
 ollama pull qwen3:8b        # generation
 
 # 2. build the pipeline
-python ingest.py data/labour_act.pdf
+python ingest.py data/labour_act.pdf --act "Labour Act, 2017 (2074)"
+python ingest.py data/org/pandey_innovations.json   # the organisation handbook
 python index.py
 python eval.py                  # measure retrieval quality
 python eval_routing.py          # measure chitchat/meta/legal routing accuracy
@@ -263,6 +264,28 @@ so a reader can check the answer against the law. A citation that doesn't
 match anything retrieved is shown as unverified. The interface switches
 between English and Nepali, and it uses system fonts only, so it loads
 nothing from the internet.
+
+### Organisation handbook
+KanunMitra can also answer from an organisation's own rules. The sample
+organisation is **Pandey Innovations Pvt Ltd** (fictional): its employee
+handbook is in `data/org/pandey_innovations.json`, eight chapters and 30
+policies covering employment, hours, leave, pay, travel, conduct, IT and
+grievances.
+
+- **Handbook** in the web UI lists every policy by chapter, with a search box
+  and an "Ask about this policy" button.
+- **Ask** searches the handbook and the law together by default. "Handbook
+  only" and "Law only" narrow it (`scope` in the API: `all`, `handbook`,
+  `law`). With `all`, retrieval takes the best matches from each side, so a
+  strong handbook match never pushes the legal position out of the answer.
+- Answers cite policies as **Policy 3.2**, shown in green, next to law
+  citations in crimson. The prompt tells the model to lead with the
+  handbook and to say plainly when the law gives the employee more.
+- `GET /handbook` returns the handbook; `/status` names the organisation.
+
+To use your own organisation, replace the JSON (same shape: `org` plus
+`chapters` → `policies` with `id`, `title`, `body`), then run
+`python ingest.py data/org/<file>.json` and `python index.py`.
 
 ### Optional environment variables
 | Variable | Default | Purpose |
@@ -286,6 +309,7 @@ nothing from the internet.
 - [x] Table-aware ingestion for documents with fee schedules / tabular data
 - [x] LangSmith dataset + experiment tracking (optional, see below)
 - [x] Web UI with clickable citations and the cited provisions shown in full
+- [x] Organisation handbook: browse an office's policies and ask about them alongside the law
 - [ ] Chart/diagram and scanned-page handling (vision model)
 - [ ] Link citations to source PDF page numbers
 - [ ] National Civil Code ingestion

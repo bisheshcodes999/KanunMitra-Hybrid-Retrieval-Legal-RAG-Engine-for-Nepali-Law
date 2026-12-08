@@ -68,19 +68,27 @@ def _collection():
 
 
 # Passing the system message to the LLM model in the RAG pipeline
-SYSTEM = """You are a legal information assistant for Nepali law.
-Answer the user's question using ONLY the provided legal sections/articles.
+SYSTEM = """You are a workplace and legal information assistant for the employees
+of an organisation in Nepal. The provided LEGAL SECTIONS can contain two kinds
+of source: the organisation's own Employee Handbook (cited as Policy N.N) and
+Nepali law (cited as Section N or Article N).
+Answer the user's question using ONLY the provided sections, articles and policies.
 
 Rules:
-- Cite every claim with the act/law name and section or article number, e.g. (Labour Act 2017, Section 45) or (Constitution of Nepal, Article 16).
+- Cite every claim with the source name and section, article or policy number, e.g. (Labour Act 2017, Section 45), (Constitution of Nepal, Article 16) or (Employee Handbook, Policy 3.2).
+- When a question is about the employee's own workplace (leave, pay, hours,
+  conduct, expenses, IT), lead with what the Employee Handbook says, then give
+  the legal position from the law if it is provided.
+- If a handbook policy gives the employee less than the law, say plainly that
+  the law prevails and state the legal minimum.
 - Some provided LEGAL SECTIONS are tables (fee schedules, rate tables, etc.),
   labeled "Table (page N)" instead of a section number — if a fact comes from
   one, cite it the same way, e.g. (Labour Act 2017, Table (page 12)).
-- Cite ONLY section/article/table references that appear in the LEGAL SECTIONS provided below.
+- Cite ONLY section/article/policy/table references that appear in the LEGAL SECTIONS provided below.
   Citing any section/article not present there is a serious error — before writing a
   citation, verify that exact number appears in the provided text.
 - If the provided provisions do not answer the question, say clearly that the
-  provided law does not cover it — NEVER invent legal provisions.
+  handbook and the law provided do not cover it — NEVER invent legal provisions.
 - When multiple sections/articles are provided, cite the one that actually contains
   the specific rule you are stating, not a neighbouring section.
 - Answer in the same language as the question (English or Nepali) — a
@@ -108,22 +116,24 @@ _FEWSHOT_NEPALI_A = (
 )
 
 CHITCHAT_REPLY = (
-    "Hi! I'm KanunMitra — I answer questions about Nepali law, grounded in the "
-    "actual text of the acts I have indexed (currently the **Labour Act, 2017 "
-    "(2074)** and the **Constitution of Nepal**), with citations to the exact "
-    "section or article.\n\n"
-    "I don't handle general conversation, but ask me anything about labour "
-    "rights, leave, wages, overtime, contracts, or constitutional provisions "
-    "and I'll do my best.\n\n"
+    "Hi! I'm KanunMitra — I answer questions about your office's rules and "
+    "Nepali law, grounded in the actual text I have indexed (the **Pandey "
+    "Innovations Employee Handbook**, the **Labour Act, 2017 (2074)** and the "
+    "**Constitution of Nepal**), with citations to the exact policy, section "
+    "or article.\n\n"
+    "I don't handle general conversation, but ask me anything about leave, "
+    "pay, working hours, expenses, conduct, labour rights or constitutional "
+    "provisions and I'll do my best.\n\n"
     "This is legal information, not legal advice."
 )
 
 META_REPLY = (
-    "I'm a retrieval-augmented assistant for Nepali law. When you ask a "
-    "question, I search the indexed acts for the relevant sections/articles, "
-    "then answer using only that retrieved text — citing the exact section, "
-    "and refusing to guess if the law I have doesn't cover it. Currently "
-    "indexed: **Labour Act, 2017 (2074)** and **Constitution of Nepal**. "
+    "I'm a retrieval-augmented assistant for your office's rules and Nepali "
+    "law. When you ask a question, I search the handbook and the indexed acts "
+    "for the relevant policies, sections and articles, then answer using only "
+    "that retrieved text — citing each one, and refusing to guess if nothing "
+    "I have covers it. Currently indexed: **Pandey Innovations Employee "
+    "Handbook**, **Labour Act, 2017 (2074)** and **Constitution of Nepal**. "
     "Everything runs locally; your questions never leave your computer "
     "unless you've configured a hosted fallback model.\n\n"
     "This is legal information, not legal advice."
@@ -289,7 +299,7 @@ META_RE = re.compile(
     r"what can you help( me)?( with)?|"
     r"what is this (app|tool|thing|system)\b|"
     r"how (do|does) (you|this( app| tool| thing)?) work|"
-    r"what (data|laws?|acts?) (do you have|are (you )?indexed|have you indexed)|"
+    r"what (data|laws?|acts?|rules|policies) (do you have|are (you )?indexed|have you indexed)|"
     r"what can (i|you) ask)\b", re.I)
 
 
@@ -317,7 +327,9 @@ def classify_intent(query: str) -> str:
         "Classify the user's message into exactly one label: LEGAL, META, or "
         "CHITCHAT.\n"
         "LEGAL = a question about Nepali law, labour rights, the Constitution, "
-        "or a real-life situation a law might cover.\n"
+        "the user's office rules or company policies (leave, pay, hours, "
+        "dress code, expenses, conduct, IT), or a real-life situation a law "
+        "or workplace policy might cover.\n"
         "META = a question about the assistant itself (what it can do, how it "
         "works, what data/laws it has).\n"
         "CHITCHAT = greetings, thanks, small talk, or anything unrelated to law.\n"
@@ -398,8 +410,11 @@ def get_sec_num(meta: dict) -> str:
 
 
 def _cite_tag(meta: dict) -> str:
-    """Human-readable citation tag for a chunk: 'Section 45', 'Article 16', or
-    'Table (page N)' for chunks pulled out of a table rather than prose."""
+    """Human-readable citation tag for a chunk: 'Section 45', 'Article 16',
+    'Policy 3.2' for an organisation handbook, or 'Table (page N)' for chunks
+    pulled out of a table rather than prose."""
+    if meta.get("content_type") == "policy":
+        return f"Policy {get_sec_num(meta)}"
     if meta.get("content_type") == "table":
         return f"Table (page {meta.get('page', '?')})"
     label = "Article" if "constitution" in meta.get("act", "").lower() else "Section"
@@ -441,10 +456,25 @@ def rerank(query: str, candidates: list[dict], k: int) -> list[dict]:
     return sorted(candidates, key=lambda c: -c["rerank_score"])[:k]
 
 
+SCOPES = ("all", "handbook", "law")
+# Chroma metadata filters: the handbook is every content_type == "policy"
+# chunk; the law is everything else (prose sections/articles and tables).
+_SCOPE_WHERE = {"handbook": {"content_type": "policy"},
+                "law": {"content_type": {"$ne": "policy"}}}
+
+
 @traceable(name="retrieve")
-def retrieve(query: str, k: int = 5) -> list[dict]:
+def retrieve(query: str, k: int = 5, scope: str = "law") -> list[dict]:
     """Hybrid retrieval: vector search widened, re-scored with keyword overlap,
-    optionally reranked with a cross-encoder before the final top-k cut."""
+    optionally reranked with a cross-encoder before the final top-k cut.
+
+    scope: "law" (the acts only — the default, so the law evals are not
+    affected by the handbook), "handbook" (the organisation's policies only),
+    or "all", which takes up to k from each so a workplace question gets both
+    the office rule and the legal position, rather than one side crowding the
+    other out of the top k."""
+    if scope not in SCOPES:
+        raise ValueError(f"scope must be one of {SCOPES}")
     col = _collection()
 
     q_en = translate_if_nepali(query)
@@ -456,9 +486,20 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
 
     vecs = _post("/api/embed", {"model": EMBED_MODEL, "input": queries},
                  timeout=60)["embeddings"]
+    if scope == "all":
+        per_side = max(2, (k + 1) // 2)
+        hand = _search(col, query, queries, vecs, per_side, "handbook")
+        law = _search(col, query, queries, vecs, per_side, "law")
+        return sorted(hand + law, key=lambda h: -h["score"])
+    return _search(col, query, queries, vecs, k, scope)
+
+
+def _search(col, query, queries, vecs, k, scope):
+    """One filtered vector search + keyword re-score + dedupe + rerank."""
     best = {}  # chunk id -> scored entry
     for q, qvec in zip(queries, vecs):
         res = col.query(query_embeddings=[qvec], n_results=min(k * 3, 30),
+                        where=_SCOPE_WHERE[scope],
                         include=["documents", "metadatas", "distances"])
         for cid, doc, meta, dist in zip(res["ids"][0], res["documents"][0],
                                         res["metadatas"][0],
@@ -487,7 +528,8 @@ def retrieve(query: str, k: int = 5) -> list[dict]:
     return rerank(query, out, k)
 
 
-def _prepare(query: str, history: list[dict] | None, k: int):
+def _prepare(query: str, history: list[dict] | None, k: int,
+             scope: str = "all"):
     """Shared setup for answer()/answer_stream(): routes intent, and — for
     real legal questions — condenses the query with history, retrieves, and
     builds the citation context. Returns (intent, sources, context_or_None)."""
@@ -496,7 +538,7 @@ def _prepare(query: str, history: list[dict] | None, k: int):
         return intent, [], None
 
     standalone_query = condense_query(query, history) if history else query
-    hits = retrieve(standalone_query, k)
+    hits = retrieve(standalone_query, k, scope)
 
     context_blocks = []
     for h in hits:
@@ -539,10 +581,12 @@ def _build_messages(query: str, context: str) -> list[dict]:
 
 
 @traceable(name="answer")
-def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
+def answer(query: str, history: list[dict] | None = None, k: int = 5,
+           scope: str = "all") -> dict:
     """Non-streaming answer. `history` is a list of {"role","content"} dicts
-    from earlier turns (optional) used to condense follow-up questions."""
-    intent, sources, context = _prepare(query, history, k)
+    from earlier turns (optional) used to condense follow-up questions.
+    `scope` picks the sources: "all", "handbook" or "law" (see retrieve)."""
+    intent, sources, context = _prepare(query, history, k, scope)
     if context is None:
         text = CHITCHAT_REPLY if intent == "chitchat" else META_REPLY
         return {"answer": text, "sources": [], "intent": intent}
@@ -551,11 +595,12 @@ def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
     return {"answer": text, "sources": sources, "intent": intent}
 
 
-def answer_stream(query: str, history: list[dict] | None = None, k: int = 5):
+def answer_stream(query: str, history: list[dict] | None = None, k: int = 5,
+                  scope: str = "all"):
     """Streaming answer. Returns (sources, generator) — sources are known
     immediately (retrieval happens before generation starts), and the
     generator yields answer text as it streams in."""
-    intent, sources, context = _prepare(query, history, k)
+    intent, sources, context = _prepare(query, history, k, scope)
     if context is None:
         text = CHITCHAT_REPLY if intent == "chitchat" else META_REPLY
 

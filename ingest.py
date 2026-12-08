@@ -4,9 +4,12 @@ Supports:
   - Labour Act (Chapters / Sections)
   - Constitution (Parts / Articles)
 
+  - An organisation's handbook (Chapters / Policies), as structured JSON
+
 Usage:
   python ingest.py data/labour_act.pdf --act "Labour Act, 2017 (2074)"
   python ingest.py data/constitution_act.pdf --act "Constitution of Nepal"
+  python ingest.py data/org/pandey_innovations.json
 Output: Appends to data/chunks.json
 """
 
@@ -153,10 +156,32 @@ def split_sections(text: str, act_name: str) -> list[dict]:
     return chunks
 
 
+def handbook_chunks(handbook: dict) -> list[dict]:
+    """One chunk per policy of an organisation handbook (see
+    data/org/*.json). The text starts with the policy title, the same way an
+    act's section text starts with its heading, so both embed alike."""
+    org = handbook["org"]
+    prefix = f"org_{org['id']}"
+    chunks = []
+    for chapter in handbook["chapters"]:
+        for pol in chapter["policies"]:
+            chunks.append({
+                "id": f"{prefix}_p{pol['id'].replace('.', '_')}",
+                "act": org["act"],
+                "content_type": "policy",
+                "chapter_or_part": chapter["num"],
+                "section_or_article": pol["id"],
+                "title": pol["title"],
+                "text": f"{pol['title']}: {pol['body']}",
+            })
+    return chunks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source", help="PDF or TXT file of the act/constitution")
-    ap.add_argument("--act", required=True, help="Full Title of the Law/Act")
+    ap.add_argument("--act", help="Full title of the law/act (PDF/TXT only; "
+                    "a handbook JSON names itself)")
     ap.add_argument("--out", default="data/chunks.json")
     args = ap.parse_args()
 
@@ -166,10 +191,16 @@ def main():
     if not source_path.exists():
         raise SystemExit(f"Source file not found: {source_path}")
 
-    raw = extract_text(source_path)
-    text = clean(raw)
-    section_chunks = split_sections(text, args.act)
-    table_chunks = extract_tables(source_path, args.act)
+    if source_path.suffix.lower() == ".json":
+        handbook = json.loads(source_path.read_text(encoding="utf-8"))
+        args.act = handbook["org"]["act"]
+        section_chunks, table_chunks = handbook_chunks(handbook), []
+    else:
+        if not args.act:
+            raise SystemExit("--act is required for a PDF or TXT source.")
+        text = clean(extract_text(source_path))
+        section_chunks = split_sections(text, args.act)
+        table_chunks = extract_tables(source_path, args.act)
     new_chunks = section_chunks + table_chunks
 
     if not new_chunks:

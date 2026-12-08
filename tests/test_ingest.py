@@ -4,8 +4,11 @@ from pathlib import Path
 
 import ingest
 
-CHUNKS = Path(__file__).resolve().parent.parent / "data" / "chunks.json"
-INDEXED_ACTS = {"Labour Act, 2017 (2074)", "Constitution of Nepal"}
+DATA = Path(__file__).resolve().parent.parent / "data"
+CHUNKS = DATA / "chunks.json"
+HANDBOOK = DATA / "org" / "pandey_innovations.json"
+INDEXED_ACTS = {"Labour Act, 2017 (2074)", "Constitution of Nepal",
+                "Pandey Innovations Employee Handbook"}
 
 
 SAMPLE = """Chapter 1
@@ -58,6 +61,28 @@ def test_rows_to_markdown_handles_none_and_ragged_rows():
 
 def test_rows_to_markdown_empty():
     assert ingest._rows_to_markdown([[None, None]]) == ""
+
+
+def test_handbook_chunks_one_per_policy():
+    handbook = {"org": {"id": "acme", "act": "Acme Handbook"},
+                "chapters": [{"num": "1", "title": "Leave", "policies": [
+                    {"id": "1.1", "title": "Sick leave", "body": "Twelve days.\n\nWith a note."},
+                    {"id": "1.2", "title": "Home leave", "body": "Eighteen days."}]}]}
+    chunks = ingest.handbook_chunks(handbook)
+    assert [c["id"] for c in chunks] == ["org_acme_p1_1", "org_acme_p1_2"]
+    assert chunks[0]["content_type"] == "policy"
+    assert chunks[0]["section_or_article"] == "1.1"
+    assert chunks[0]["chapter_or_part"] == "1"
+    assert chunks[0]["text"].startswith("Sick leave: Twelve days.")
+
+
+def test_committed_handbook_is_indexed_in_full():
+    handbook = json.loads(HANDBOOK.read_text(encoding="utf-8"))
+    policy_ids = {p["id"] for ch in handbook["chapters"] for p in ch["policies"]}
+    chunks = json.loads(CHUNKS.read_text(encoding="utf-8"))
+    indexed = {c["section_or_article"] for c in chunks
+               if c["act"] == handbook["org"]["act"]}
+    assert indexed == policy_ids
 
 
 def test_committed_chunks_only_contain_real_acts():

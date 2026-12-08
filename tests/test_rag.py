@@ -8,20 +8,36 @@ LABOUR = "Labour Act, 2017 (2074)"
 CONST = "Constitution of Nepal"
 
 
+HANDBOOK = "Pandey Innovations Employee Handbook"
+
+
+def _content_type(act):
+    return "policy" if act == HANDBOOK else "prose"
+
+
 class FakeCollection:
-    """Mimics chromadb's col.query() return shape for a fixed set of chunks."""
+    """Mimics chromadb's col.query() return shape for a fixed set of chunks,
+    including the content_type where-filter retrieve() uses for scopes."""
 
     def __init__(self, chunks):
         # chunks: list of (id, act, number, distance)
         self.chunks = chunks
 
-    def query(self, **kwargs):
+    def query(self, where=None, **kwargs):
+        rows = self.chunks
+        if where:
+            want = where["content_type"]
+            if isinstance(want, dict):   # {"$ne": "policy"}
+                rows = [c for c in rows if _content_type(c[1]) != want["$ne"]]
+            else:
+                rows = [c for c in rows if _content_type(c[1]) == want]
         return {
-            "ids": [[c[0] for c in self.chunks]],
-            "documents": [[f"text of {c[0]}" for c in self.chunks]],
+            "ids": [[c[0] for c in rows]],
+            "documents": [[f"text of {c[0]}" for c in rows]],
             "metadatas": [[{"act": c[1], "section_or_article": c[2],
-                            "title": c[0]} for c in self.chunks]],
-            "distances": [[c[3] for c in self.chunks]],
+                            "content_type": _content_type(c[1]),
+                            "title": c[0]} for c in rows]],
+            "distances": [[c[3] for c in rows]],
         }
 
 
@@ -62,6 +78,39 @@ def test_retrieve_respects_k_and_sorts_by_score(fake_backend):
     hits = rag.retrieve("anything", k=3)
     assert [h["meta"]["section_or_article"] for h in hits] == ["1", "2", "3"]
     assert hits[0]["score"] >= hits[1]["score"] >= hits[2]["score"]
+
+
+MIXED = [("hb_3_2", HANDBOOK, "3.2", 0.05), ("hb_3_1", HANDBOOK, "3.1", 0.15),
+         ("hb_2_4", HANDBOOK, "2.4", 0.25), ("labour_s44", LABOUR, "44", 0.1),
+         ("labour_s43", LABOUR, "43", 0.2), ("const_s34", CONST, "34", 0.3)]
+
+
+def test_default_scope_is_law_only(fake_backend):
+    fake_backend(MIXED)
+    acts = {h["meta"]["act"] for h in rag.retrieve("sick leave", k=5)}
+    assert HANDBOOK not in acts
+
+
+def test_handbook_scope_returns_only_policies(fake_backend):
+    fake_backend(MIXED)
+    hits = rag.retrieve("sick leave", k=5, scope="handbook")
+    assert [h["meta"]["section_or_article"] for h in hits] == ["3.2", "3.1", "2.4"]
+
+
+def test_all_scope_keeps_both_sides(fake_backend):
+    # three strong handbook hits must not crowd the law out of the answer
+    fake_backend(MIXED)
+    hits = rag.retrieve("sick leave", k=3, scope="all")
+    acts = [h["meta"]["act"] for h in hits]
+    assert acts.count(HANDBOOK) == 2 and HANDBOOK in acts
+    assert {LABOUR} <= set(acts)
+    assert hits == sorted(hits, key=lambda h: -h["score"])
+
+
+def test_unknown_scope_is_rejected(fake_backend):
+    fake_backend(MIXED)
+    with pytest.raises(ValueError):
+        rag.retrieve("x", scope="everything")
 
 
 # ---------- streaming fallback ----------
@@ -128,7 +177,8 @@ def test_chitchat_fast_path(no_llm, msg):
 
 
 @pytest.mark.parametrize("msg", ["who are you", "what can you help me with",
-                                 "what laws do you have"])
+                                 "what laws do you have",
+                                 "what policies do you have"])
 def test_meta_fast_path(no_llm, msg):
     assert rag.classify_intent(msg) == "meta"
 
@@ -156,6 +206,8 @@ def test_detect_language():
     ({"act": LABOUR, "section_or_article": "45"}, "Section 45"),
     ({"act": CONST, "section_or_article": "16"}, "Article 16"),
     ({"act": LABOUR, "content_type": "table", "page": "12"}, "Table (page 12)"),
+    ({"act": HANDBOOK, "content_type": "policy", "section_or_article": "3.2"},
+     "Policy 3.2"),
 ])
 def test_cite_tag(meta, expected):
     assert rag._cite_tag(meta) == expected
