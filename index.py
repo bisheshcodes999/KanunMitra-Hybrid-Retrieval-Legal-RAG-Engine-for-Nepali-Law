@@ -36,7 +36,9 @@ def main():
     chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
     client = chromadb.PersistentClient(path=DB_DIR)
     
-    # Re-create collection for a clean index run
+    # Recreates the collection each run, so a stale schema never lingers
+    # from a previous ingest.py version — the exact bug that once tanked
+    # recall from 98% to 5% before it got traced back to old metadata keys.
     try:
         client.delete_collection(COLLECTION)
     except Exception:
@@ -47,10 +49,11 @@ def main():
     for i in range(0, len(chunks), B):
         batch = chunks[i:i + B]
         
-        # Embed title together with text — titles carry strong signal
+        # Title gets embedded together with the text — titles carry strong signal
         vecs = embed([f"{c.get('title', '')}\n{c.get('text', '')}" for c in batch])
-        
-        # Build flexible metadata list using .get() to support Acts & Constitution
+
+        # Metadata built with .get() throughout, so both the Act schema and
+        # the Constitution's chapter_or_part/section_or_article fields work
         metadatas = [
             {
                 "act": c.get("act", ""),

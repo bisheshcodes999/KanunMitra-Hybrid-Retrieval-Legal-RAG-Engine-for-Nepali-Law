@@ -13,6 +13,20 @@ import urllib.request
 from pathlib import Path
 import chromadb
 
+# ---------- optional LangSmith tracing (see langsmith_eval.py) ----------
+# @traceable is inert unless langsmith is installed AND LANGSMITH_TRACING=1
+# is set, so this has zero effect on anyone not opting into it.
+try:
+    from langsmith import traceable
+except ImportError:
+    def traceable(*targs, **tkwargs):
+        if targs and callable(targs[0]):
+            return targs[0]
+
+        def _wrap(fn):
+            return fn
+        return _wrap
+
 OLLAMA_URL = os.environ.get(
     "OLLAMA_URL", "http://localhost:11434").strip().rstrip("/")
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "bge-m3").strip()
@@ -398,6 +412,7 @@ def rerank(query: str, candidates: list[dict], k: int) -> list[dict]:
     return sorted(candidates, key=lambda c: -c["rerank_score"])[:k]
 
 
+@traceable(name="retrieve")
 def retrieve(query: str, k: int = 5) -> list[dict]:
     """Hybrid retrieval: vector search widened, re-scored with keyword overlap,
     optionally reranked with a cross-encoder before the final top-k cut."""
@@ -490,6 +505,7 @@ def _build_messages(query: str, context: str) -> list[dict]:
     ]
 
 
+@traceable(name="answer")
 def answer(query: str, history: list[dict] | None = None, k: int = 5) -> dict:
     """Non-streaming answer. `history` is a list of {"role","content"} dicts
     from earlier turns (optional) used to condense follow-up questions."""

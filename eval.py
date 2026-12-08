@@ -2,8 +2,6 @@
 breakdown (easy = title-keyword questions, hard = scenario paraphrases,
 nepali = Devanagari questions testing embedding quality).
 """
-# importing the libraries:
-
 import json
 from collections import defaultdict
 from pathlib import Path

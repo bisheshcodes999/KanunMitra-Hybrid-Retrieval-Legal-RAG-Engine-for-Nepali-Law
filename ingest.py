@@ -105,7 +105,7 @@ def split_sections(text: str, act_name: str) -> list[dict]:
     chunks = []
     prefix = create_act_prefix(act_name)
 
-    # Find Part/Chapter boundaries
+    # Part/Chapter boundaries, found up front so each section can look up its parent
     structure_heads = [(m.start(), m.group(1))
                        for m in STRUCTURE_HEAD_RE.finditer(text)]
 
@@ -126,7 +126,8 @@ def split_sections(text: str, act_name: str) -> list[dict]:
         sec_num, title = m.group(1), m.group(2).strip()
         parent_structure = get_parent_head(start)
 
-        # Handle splitting for sections exceeding max context
+        # Sections longer than MAX_CHARS get split, with overlap so a fact
+        # sitting right on the boundary doesn't get cut out of both halves
         parts = []
         if len(body) <= MAX_CHARS:
             parts = [body]
@@ -137,7 +138,7 @@ def split_sections(text: str, act_name: str) -> list[dict]:
                 p += MAX_CHARS - OVERLAP
 
         for j, part in enumerate(parts):
-            # Form unique ID using the document prefix
+            # Chunk ID built from the document prefix, so IDs stay unique across acts
             chunk_id = f"{prefix}_s{sec_num}" + \
                 (f"_p{j}" if len(parts) > 1 else "")
             chunks.append({
@@ -175,12 +176,14 @@ def main():
         raise SystemExit(
             f"No sections/articles/tables found in {args.source}. Verify PDF extraction quality.")
 
-    # Merge strategy: load existing data/chunks.json or initialize new list
+    # Existing data/chunks.json gets loaded as the merge base (or a fresh
+    # list starts if it doesn't exist yet)
     existing_chunks = []
     if out_path.exists():
         try:
             existing_chunks = json.loads(out_path.read_text(encoding="utf-8"))
-            # Filter out old chunks if re-ingesting the exact same act
+            # Old chunks for this exact act get dropped here, so re-ingesting
+            # the same act replaces them instead of duplicating them
             existing_chunks = [
                 c for c in existing_chunks if c.get("act") != args.act]
         except Exception as e:

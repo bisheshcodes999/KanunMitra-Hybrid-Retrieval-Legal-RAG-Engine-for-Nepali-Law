@@ -3,9 +3,7 @@ MCP-compatible client (Claude Desktop, Claude Code, Cowork, etc.) can call
 directly in conversation, instead of only through the Streamlit UI or the
 FastAPI service.
 
-
-
-Register with Claude Desktop by adding to claude_desktop_config.json:
+Hooked into Claude Desktop with this entry in claude_desktop_config.json:
 {
   "mcpServers": {
     "kanunmitra": {

@@ -211,6 +211,30 @@ measure the other two things worth knowing before calling a pipeline done:
   python benchmark_baseline.py
   ```
 
+### LangSmith (optional)
+
+`faithfulness.py` and `eval.py` stay the source of truth for correctness —
+they're tailored to this project's actual failure modes (hallucinated
+citations, language mismatch). LangSmith adds two things they don't: a
+dataset-backed experiment comparison view (so a bge-m3-vs-nomic or
+reranker-on-vs-off comparison is a clickable diff instead of a hand-copied
+table) and a trace UI for reading individual answers, useful for the kind
+of manual quality read-through that string-matching can't replace.
+
+```bash
+pip install langsmith
+export LANGSMITH_API_KEY=...            # from smith.langchain.com
+python langsmith_build_dataset.py        # pushes evals/questions.json as a dataset
+python langsmith_eval.py                 # runs the same checks faithfulness.py uses,
+                                          # reused (not reimplemented) as evaluators
+```
+
+Note: this sends questions/answers to LangSmith's cloud for the trace/eval
+UI — a different tradeoff from the rest of the pipeline, which runs fully
+local. `rag.py`'s `@traceable` decorators are inert no-ops unless langsmith
+is installed and tracing is explicitly enabled, so nothing changes for
+anyone not opting in.
+
 ## Setup
 ```bash
 python -m venv venv && venv\Scripts\activate
@@ -251,6 +275,7 @@ uvicorn api:app --reload --port 8000
 - [x] Reranker experiment (`USE_RERANKER=1` — measure Recall@k lift with `eval.py`)
 - [x] Conversational follow-ups, streaming generation, API layer, hosted fallback
 - [x] Table-aware ingestion for documents with fee schedules / tabular data
+- [x] LangSmith dataset + experiment tracking (optional, see below)
 - [ ] Chart/diagram and scanned-page handling (vision model)
 - [ ] Link citations to source PDF page numbers
 - [ ] National Civil Code ingestion

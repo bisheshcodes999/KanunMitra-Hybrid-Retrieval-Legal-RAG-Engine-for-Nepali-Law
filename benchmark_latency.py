@@ -1,8 +1,8 @@
 """Latency benchmarking: measures end-to-end response time and time-to-first-
 token (TTFT) for the RAG pipeline, over evals/questions.json.
 
-Run it under different configs to see what each upgrade actually costs, the
-same way eval.py measures what each retrieval change costs in accuracy:
+Different configs show what each upgrade actually costs, the same way
+eval.py shows what each retrieval change costs in accuracy:
 
     python benchmark_latency.py --limit 10                     # quick baseline
     USE_RERANKER=1 python benchmark_latency.py --limit 10       # with reranker
@@ -84,8 +84,8 @@ def main():
     if nonstream_results:
         _report("Non-stream total", nonstream_results, "total")
     print("\nTTFT = time to first token — what the user actually perceives as "
-          "'it started responding'. Compare runs across configs/env vars above "
-          "to see what each upgrade costs, same idea as eval.py's accuracy table.")
+          "'it started responding'. Runs across configs/env vars above show "
+          "what each upgrade costs, same idea as eval.py's accuracy table.")
 
 
 if __name__ == "__main__":

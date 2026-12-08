@@ -1,8 +1,8 @@
 """No-RAG baseline: answers the same evals/questions.json with the SAME
 model but ZERO retrieval — no indexed sections, no grounding, just whatever
-the model already "knows" about Nepali law. Compare its fact accuracy and
-citation behaviour against faithfulness.py's grounded results to see what
-retrieval is actually buying you.
+the model already "knows" about Nepali law. Its fact accuracy and citation
+behaviour compare directly against faithfulness.py's grounded results,
+showing what retrieval is actually buying in this pipeline.
 
 Usage:  python benchmark_baseline.py            (add --limit 5 for a quick test)
 """

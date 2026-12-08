@@ -8,3 +8,8 @@ mcp>=1.2.0
 
 # Optional — only needed if you set USE_RERANKER=1 (pulls in torch, ~1-2GB).
 # sentence-transformers>=3.0.0
+
+# Optional — only needed for LangSmith tracing/evaluation (langsmith_eval.py).
+# Requires a free LangSmith API key from smith.langchain.com; without it
+# installed, rag.py's @traceable decorators are inert no-ops.
+# langsmith>=0.2.0
